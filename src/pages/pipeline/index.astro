@@ -1,12 +1,15 @@
 ---
+import DeliveryMetrics from "../../components/DeliveryMetrics.astro";
 import Page from "../../layouts/Page.astro";
 
 const subtitleHtml =
-  'Findings scored against the <a href="/standards" class="text-accent hover:underline">standards</a>.';
+  'Delivery figures from the canonical pipeline, and findings scored against the <a href="/standards" class="text-accent hover:underline">standards</a>.';
 ---
 
 <Page title="Pipeline Health" subtitleHtml={subtitleHtml}>
   <div class="space-y-12">
+    <DeliveryMetrics />
+
     <section class="space-y-5" data-pipeline-browser>
       <div>
         <h2 class="font-display text-xl tracking-tight">Findings</h2>

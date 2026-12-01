@@ -75,6 +75,7 @@ The frontend makes browser requests directly to `PUBLIC_API_URL`, so the API mus
 - `GET /v1/evaluations`
 - `GET /v1/flags`
 - `GET /v1/github/status`
+- `GET /v1/pipeline/delivery` (the Delivery section of Pipeline Health)
 - `GET /v1/standards/catalog`
 
 `/resume/` also links to `GET /v1/resume` (a navigation, not a fetch).
