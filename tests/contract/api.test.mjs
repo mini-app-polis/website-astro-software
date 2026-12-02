@@ -96,6 +96,42 @@ test("GET /v1/github/status — RepoStatus", async (t) => {
   );
 });
 
+test("GET /v1/pipeline/delivery — DeliveryMetrics on the pipeline page", async (t) => {
+  const path = "/v1/pipeline/delivery?days=30";
+  const delivery = expectData(await call(path), path);
+  expectShape(delivery, {
+    window_days: "number",
+    generated_at: "string",
+    repositories: "array",
+  }, path);
+  delivery.repositories.forEach((repo, i) => {
+    const where = `${path}.repositories[${i}]`;
+    expectShape(repo, {
+      org: "string",
+      name: "string",
+      deployments: "number",
+      verified_releases: "number",
+      deployments_per_week: "number",
+      lead_time_secs: "number|null",
+      change_failure_rate: "number|null",
+      time_to_restore_secs: "number|null",
+      restores: "number",
+      failing_streak: "number",
+      last_run_url: "string|null",
+      stages: "array",
+    }, where);
+    repo.stages.forEach((stage, j) =>
+      expectShape(stage, {
+        stage: "string",
+        runs: "number",
+        failures: "number",
+        median_duration_secs: "number|null",
+        last_conclusion: "string",
+      }, `${where}.stages[${j}]`),
+    );
+  });
+});
+
 test("GET /v1/standards/catalog — StandardsBrowser and StandardsVersion", async (t) => {
   const path = "/v1/standards/catalog";
   const res = await call(path);

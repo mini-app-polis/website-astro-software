@@ -1,0 +1,160 @@
+---
+// Delivery figures per repository on the canonical pipeline, from
+// GET /v1/pipeline/delivery. See lib/delivery.ts for what each figure is.
+const WINDOW_DAYS = 30;
+---
+
+<section class="space-y-5" data-delivery data-window-days={WINDOW_DAYS}>
+  <div>
+    <h2 class="font-display text-xl tracking-tight">Delivery</h2>
+    <p class="mt-1 text-sm text-slate-400">
+      Runs on main over the last {WINDOW_DAYS} days, per repository on the canonical
+      pipeline. A deployment counts once its verify stage passes; time to restore runs
+      from a failed run on main to the next verified release.
+    </p>
+  </div>
+
+  <p
+    class="hidden rounded-2xl border border-white/10 bg-white/[0.02] p-8 text-center text-sm text-slate-400"
+    data-delivery-empty
+  >
+  </p>
+
+  <div class="space-y-4" data-delivery-list></div>
+
+  <script>
+    import {
+      compareDelivery,
+      conclusionClass,
+      formatDuration,
+      formatPerWeek,
+      formatRate,
+      type DeliveryPayload,
+      type RepoDelivery,
+    } from "../lib/delivery";
+    import { esc } from "../lib/repos";
+    import { safeUrl } from "../lib/url";
+
+    const rootEl = document.querySelector<HTMLElement>("[data-delivery]");
+    if (!rootEl) throw new Error("DeliveryMetrics root not found");
+    const root: HTMLElement = rootEl;
+    const listFound = root.querySelector<HTMLElement>("[data-delivery-list]");
+    const emptyFound = root.querySelector<HTMLElement>("[data-delivery-empty]");
+    if (!listFound || !emptyFound) throw new Error("DeliveryMetrics markup is incomplete");
+    const listEl: HTMLElement = listFound;
+    const emptyEl: HTMLElement = emptyFound;
+    const days = Number(root.dataset.windowDays || "30");
+
+    function showEmpty(text: string): void {
+      listEl.innerHTML = "";
+      emptyEl.textContent = text;
+      emptyEl.classList.remove("hidden");
+    }
+
+    function tile(label: string, value: string, hint: string): string {
+      return (
+        '<div class="rounded-lg border border-white/5 bg-black/10 px-4 py-3">' +
+        `<div class="text-xs font-mono text-slate-400">${esc(label)}</div>` +
+        `<div class="mt-1 font-display text-2xl tracking-tight text-slate-100">${esc(value)}</div>` +
+        `<div class="mt-1 text-xs text-slate-500">${esc(hint)}</div>` +
+        "</div>"
+      );
+    }
+
+    function stagesTable(repo: RepoDelivery): string {
+      if (!repo.stages.length) return "";
+      let rows = "";
+      for (const s of repo.stages) {
+        rows +=
+          '<tr class="border-t border-white/5">' +
+          `<td class="py-1.5 pr-4 font-mono text-slate-200">${esc(s.stage)}</td>` +
+          `<td class="py-1.5 pr-4 text-right font-mono">${esc(formatDuration(s.median_duration_secs))}</td>` +
+          `<td class="py-1.5 pr-4 text-right font-mono">${esc(s.runs)}</td>` +
+          `<td class="py-1.5 pr-4 text-right font-mono">${esc(s.failures)}</td>` +
+          `<td class="py-1.5"><span class="rounded-full border px-2 py-0.5 text-[11px] font-mono ${conclusionClass(s.last_conclusion)}">${esc(s.last_conclusion)}</span></td>` +
+          "</tr>";
+      }
+      return (
+        '<details class="mt-4">' +
+        '<summary class="cursor-pointer text-xs font-mono text-slate-400 hover:text-slate-200">Stages, every branch</summary>' +
+        '<div class="mt-2 overflow-x-auto"><table class="w-full text-left text-xs text-slate-400">' +
+        '<thead><tr class="text-slate-500">' +
+        '<th class="py-1.5 pr-4 font-normal">Stage</th>' +
+        '<th class="py-1.5 pr-4 text-right font-normal">Median</th>' +
+        '<th class="py-1.5 pr-4 text-right font-normal">Runs</th>' +
+        '<th class="py-1.5 pr-4 text-right font-normal">Failed</th>' +
+        '<th class="py-1.5 font-normal">Latest</th>' +
+        `</tr></thead><tbody>${rows}</tbody></table></div></details>`
+      );
+    }
+
+    function repoCard(repo: RepoDelivery): string {
+      const slug = `${esc(repo.org)}/${esc(repo.name)}`;
+      const runUrl = safeUrl(repo.last_run_url);
+      const failing =
+        repo.failing_streak > 0
+          ? `<span class="rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] font-mono text-rose-300">failing on main: ${esc(repo.failing_streak)} ${repo.failing_streak === 1 ? "run" : "runs"}</span>`
+          : "";
+      const lastRun = runUrl
+        ? `<a href="${esc(runUrl)}" rel="noopener" class="hover:text-accent">latest run</a>`
+        : "";
+      return (
+        '<article class="rounded-2xl border border-white/10 bg-white/[0.02] p-5 shadow-soft">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2">' +
+        `<div class="flex flex-wrap items-center gap-2"><span class="font-medium text-slate-100">${slug}</span>${failing}</div>` +
+        `<div class="text-xs font-mono text-slate-500">${lastRun}</div>` +
+        "</div>" +
+        '<div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">' +
+        tile(
+          "Deployment frequency",
+          formatPerWeek(repo.deployments_per_week),
+          `${repo.verified_releases} verified of ${repo.deployments} deployed`,
+        ) +
+        tile("Lead time for changes", formatDuration(repo.lead_time_secs), "median, commit to verified") +
+        tile(
+          "Change failure rate",
+          formatRate(repo.change_failure_rate),
+          "deployments that did not verify",
+        ) +
+        tile(
+          "Time to restore",
+          formatDuration(repo.time_to_restore_secs),
+          `median of ${repo.restores} ${repo.restores === 1 ? "restore" : "restores"}`,
+        ) +
+        "</div>" +
+        stagesTable(repo) +
+        "</article>"
+      );
+    }
+
+    async function load(): Promise<void> {
+      const base = (document.documentElement.dataset.apiUrl || "").replace(/\/$/, "");
+      if (!base) {
+        root.classList.add("hidden");
+        return;
+      }
+      try {
+        const res = await fetch(`${base}/v1/pipeline/delivery?days=${days}`, {
+          cache: "no-store",
+        });
+        if (!res.ok) {
+          showEmpty("Delivery figures could not be read right now.");
+          return;
+        }
+        const json = await res.json();
+        const payload = (json?.data ?? null) as DeliveryPayload | null;
+        const repos = Array.isArray(payload?.repositories) ? payload.repositories : [];
+        if (!repos.length) {
+          showEmpty("No repository has run on the canonical pipeline in this window yet.");
+          return;
+        }
+        emptyEl.classList.add("hidden");
+        listEl.innerHTML = repos.slice().sort(compareDelivery).map(repoCard).join("");
+      } catch {
+        showEmpty("Delivery figures could not be read right now.");
+      }
+    }
+
+    void load();
+  </script>
+</section>
