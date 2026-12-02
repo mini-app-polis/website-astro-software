@@ -1,3 +1,16 @@
+# [2.5.0](https://github.com/mini-app-polis/website-astro-software/compare/v2.4.6...v2.5.0) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** bump astro from 7.4.12 to 7.4.13 in the minor-and-patch group ([5858ae1](https://github.com/mini-app-polis/website-astro-software/commit/5858ae17f90842bfb337b7825414aad66a6fa0ba))
+
+
+### Features
+
+* **ci:** build, test, release and deploy the site through the canonical pipeline ([3f4ce0a](https://github.com/mini-app-polis/website-astro-software/commit/3f4ce0a940a0264fbf56cde83c5804de41764006))
+* **pipeline:** show delivery metrics on Pipeline Health ([f1b3aa1](https://github.com/mini-app-polis/website-astro-software/commit/f1b3aa1b637973a3fa78bc32f0ea3ac6ea5bfc28))
+
 ## [2.4.6](https://github.com/mini-app-polis/website-astro-software/compare/v2.4.5...v2.4.6) (2026-11-23)
 
 
