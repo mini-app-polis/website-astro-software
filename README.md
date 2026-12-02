@@ -61,10 +61,7 @@ Never manually edit `package.json` version or `CHANGELOG.md`. Both are managed a
 
 ## Deploy (Cloudflare Pages)
 
-1. Connect this Git repository in Cloudflare Pages.
-2. `PUBLIC_API_URL` and `PUBLIC_TURNSTILE_SITE_KEY` are Pages environment variables, set by Terraform in `infra` (not secrets — they're build-time and baked into the HTML/JS). `astro build` stops when either is unset.
-3. Build command: `astro build`
-4. Output directory: `dist`
+CI is the canonical pipeline from `mini-app-polis/.github` (`.github/workflows/ci.yml`): it builds the site and uploads `dist` to Cloudflare Pages, the dev site from `dev` and production, after a release, from `main`; Pages' own Git builds are off. `PUBLIC_API_URL` and `PUBLIC_TURNSTILE_SITE_KEY` are baked in at build time from repository variables synced from Doppler by `infra` (not secrets — they end up in the HTML/JS). `astro build` stops when either is unset. The `smoke` job then checks the deployed site.
 
 ## CORS requirement
 
