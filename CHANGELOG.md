@@ -1,3 +1,10 @@
+# [2.6.0](https://github.com/mini-app-polis/website-astro-software/compare/v2.5.0...v2.6.0) (2026-12-10)
+
+
+### Features
+
+* **pipeline:** give delivery metrics a page of their own under Pipeline ([446a2e7](https://github.com/mini-app-polis/website-astro-software/commit/446a2e795c9fb1b8cf544529729ab790bbdade2d))
+
 # [2.5.0](https://github.com/mini-app-polis/website-astro-software/compare/v2.4.6...v2.5.0) (2026-12-02)
 
 
