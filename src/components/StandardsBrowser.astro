@@ -36,6 +36,7 @@
 
 <script>
   import type { Rule } from "../lib/standards";
+  import { sortRulesById } from "../lib/rule-order";
 
   const root = document.querySelector("[data-standards-root]");
   const statusEl = root?.querySelector("[data-standards-status]");
@@ -186,7 +187,9 @@
       [...byDomain.entries()]
         .map(([key, domainRules]): [string, Rule[]] => [titleCase(key), domainRules])
         .sort((a, b) => a[0].localeCompare(b[0]))
-        .forEach(([label, domainRules]) => domainsEl.appendChild(domainSection(label, domainRules)));
+        .forEach(([label, domainRules]) =>
+          domainsEl.appendChild(domainSection(label, sortRulesById(domainRules))),
+        );
 
       statusEl.classList.add("hidden");
       contentEl.classList.remove("hidden");
