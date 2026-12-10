@@ -96,7 +96,7 @@ test("GET /v1/github/status — RepoStatus", async (t) => {
   );
 });
 
-test("GET /v1/pipeline/delivery — DeliveryMetrics on the pipeline page", async (t) => {
+test("GET /v1/pipeline/delivery — DeliveryMetrics on the pipeline delivery page", async (t) => {
   const path = "/v1/pipeline/delivery?days=30";
   const delivery = expectData(await call(path), path);
   expectShape(delivery, {
