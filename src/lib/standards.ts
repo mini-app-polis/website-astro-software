@@ -18,6 +18,7 @@
 
 import { apiFetch } from "./api";
 import { logger } from "./logger";
+import { sortRulesById } from "./rule-order";
 
 // ── Catalog schema ────────────────────────────────────────────
 //
@@ -75,7 +76,8 @@ export async function fetchCatalog(): Promise<StandardsCatalog | null> {
 }
 
 /**
- * Group rules by their domain, sorted for display.
+ * Group rules by their domain, sorted for display: domains by label, and
+ * each domain's rules by id.
  *
  * The domain comes off each rule; the catalog resolves which domain each
  * rule belongs to when it is compiled.
@@ -89,7 +91,7 @@ export function groupByDomain(rules: Rule[]): Array<{ key: string; label: string
     else byKey.set(key, [rule]);
   }
   return [...byKey.entries()]
-    .map(([key, domainRules]) => ({ key, label: titleCase(key), rules: domainRules }))
+    .map(([key, domainRules]) => ({ key, label: titleCase(key), rules: sortRulesById(domainRules) }))
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
