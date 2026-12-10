@@ -1,0 +1,13 @@
+---
+import DeliveryMetrics from "../../../components/DeliveryMetrics.astro";
+import Page from "../../../layouts/Page.astro";
+
+const subtitleHtml =
+  'How often each repository on the canonical pipeline ships, how fast, and how often a release fails to verify. The findings are on <a href="/pipeline" class="text-accent hover:underline">Details</a>.';
+---
+
+<Page title="Pipeline Delivery" subtitleHtml={subtitleHtml}>
+  <div class="space-y-12">
+    <DeliveryMetrics />
+  </div>
+</Page>
