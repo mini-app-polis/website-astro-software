@@ -1,3 +1,10 @@
+## [2.6.1](https://github.com/mini-app-polis/website-astro-software/compare/v2.6.0...v2.6.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **standards:** list each domain's rules in id order ([e67dd62](https://github.com/mini-app-polis/website-astro-software/commit/e67dd62d684606c6469c6aaf81593f5bad727062))
+
 # [2.6.0](https://github.com/mini-app-polis/website-astro-software/compare/v2.5.0...v2.6.0) (2026-12-10)
 
 
