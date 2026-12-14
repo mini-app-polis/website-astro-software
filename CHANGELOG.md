@@ -1,3 +1,10 @@
+## [2.6.2](https://github.com/mini-app-polis/website-astro-software/compare/v2.6.1...v2.6.2) (2026-12-14)
+
+
+### Bug Fixes
+
+* **deps:** bump astro from 7.4.13 to 7.4.14 in the minor-and-patch group ([8abfffd](https://github.com/mini-app-polis/website-astro-software/commit/8abfffd8a3d6fa61f436868d782b293b8961c012))
+
 ## [2.6.1](https://github.com/mini-app-polis/website-astro-software/compare/v2.6.0...v2.6.1) (2026-12-10)
 
 
