@@ -4,8 +4,9 @@
 // The suite is this site's expectations of api-kaianolevine-com — the
 // endpoints it calls, the fields it reads from each, and the access rules it
 // relies on — checked against the deployed development API. It only reads:
-// the one write endpoint the site uses (POST /v1/contact) is called without a
-// Turnstile token, so the API refuses it before anything is sent or stored.
+// the write endpoints the site uses (POST /v1/contact and the booking page's
+// POST /v1/booking/types/{id}/bookings) are called without a Turnstile token,
+// so the API refuses them before anything is sent, booked or stored.
 // Being read-only it needs no key and does not share the contract-dev-kaiano-api
 // concurrency group with the suites that write (CD-033).
 //

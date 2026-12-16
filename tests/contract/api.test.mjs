@@ -7,7 +7,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { call, expectData, expectRows, expectShape, notProvisioned } from "./harness.mjs";
+import { call, expectData, expectError, expectRows, expectShape, notProvisioned } from "./harness.mjs";
 
 // EvaluationSummary, RecentFindings and the pipeline page read these. The
 // pipeline page also tolerates `repository`, `created_at`, `message`, `text`
@@ -162,4 +162,35 @@ test("GET /v1/resume — the resume page links straight to a PDF", async (t) => 
   if (notProvisioned(t, res, path, 501, "not_configured")) return;
   assert.equal(res.status, 200, `${path} answered ${res.status}`);
   assert.match(res.headers.get("content-type") ?? "", /application\/pdf/, `${path} is not a PDF`);
+});
+
+test("GET /v1/booking/types/general-meeting/availability — the booking page's open times", async () => {
+  const path = "/v1/booking/types/general-meeting/availability";
+  const { type, slots } = expectData(await call(path), path);
+  expectShape(type, {
+    id: "string",
+    title: "string",
+    person: "string",
+    duration_minutes: "number",
+    time_zone: "string",
+  }, `${path}.type`);
+  assert.ok(Array.isArray(slots), `${path} slots is not a list`);
+  slots.slice(0, 5).forEach((slot, i) =>
+    expectShape(slot, { starts_at: "string", ends_at: "string" }, `${path}.slots[${i}]`),
+  );
+});
+
+test("POST /v1/booking/types/general-meeting/bookings without a Turnstile token is refused", async () => {
+  const path = "/v1/booking/types/general-meeting/bookings";
+  const res = await call(path, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      starts_at: "2026-12-18T15:00:00Z",
+      name: "Contract Suite",
+      email: "contract-suite@example.com",
+      turnstile_token: "",
+    }),
+  });
+  expectError(res, path, 422);
 });
