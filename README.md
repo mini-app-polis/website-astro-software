@@ -61,7 +61,7 @@ Never manually edit `package.json` version or `CHANGELOG.md`. Both are managed a
 
 ## Deploy (Cloudflare Pages)
 
-CI is the canonical pipeline from `mini-app-polis/.github` (`.github/workflows/ci.yml`): it builds the site and uploads `dist` to Cloudflare Pages, the dev site from `dev` and production, after a release, from `main`; Pages' own Git builds are off. `PUBLIC_API_URL` and `PUBLIC_TURNSTILE_SITE_KEY` are baked in at build time from repository variables synced from Doppler by `infra` (not secrets — they end up in the HTML/JS). `astro build` stops when either is unset. The `smoke` job then checks the deployed site.
+CI is the canonical pipeline from `mini-app-polis/.github` (`.github/workflows/ci.yml`): it builds the site and uploads `dist` to Cloudflare Pages, the dev site from `dev` and production, after a release, from `main`; Pages' own Git builds are off. `PUBLIC_API_URL` and `PUBLIC_TURNSTILE_SITE_KEY` are baked in at build time from repository variables synced from Doppler by `infra` (not secrets — they end up in the HTML/JS). `astro build` stops when either is unset. The `smoke` job then checks the deployed site. The `e2e` job builds the site against a stub API and drives the booking page in Chrome (`npm run test:e2e`, `tests/e2e`); the page books a general meeting through the API's booking routes.
 
 ## CORS requirement
 

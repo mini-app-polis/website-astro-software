@@ -104,6 +104,22 @@ jobs:
           curl -fsS -o /dev/null --retry 3 "$API/health" || fail "$API/health did not answer."
           echo "Site OK at $SITE (calls $API)"
 
+  # The booking page end to end (tests/e2e): built against a stub API, then
+  # driven in Chrome, with the API and Turnstile stubbed in the browser, so
+  # nothing is booked. On every push and pull request, beside the pipeline.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: npm ci
+      - run: npm run test:e2e
+
   # On dev, the live contract suite (tests/contract): what this site sends and
   # reads, checked against the development API (TEST-016). Read-only, so it
   # needs no key. contract.yml runs it again whenever that API is deployed.

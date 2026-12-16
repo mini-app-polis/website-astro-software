@@ -2,6 +2,10 @@
 import Page from "../../layouts/Page.astro";
 
 const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? "";
+const apiBase = import.meta.env.PUBLIC_API_URL ?? "";
+
+// The booking type a meeting is booked as (the API's booking_types.yaml).
+const typeId = "general-meeting";
 ---
 
 <Page title="Booking" subtitle="Verified access to prevent spam.">
@@ -21,21 +25,105 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? "";
 
       <div id="bookingContent" class="hidden space-y-4">
         <p class="text-sm text-slate-400">
-          Verification complete. Click below to book a meeting.
+          Verification complete. Pick a time that works for you.
         </p>
-        <a
-          id="bookingLink"
-          href="https://kaiano-general-meeting.youcanbook.me/"
-          target="_blank"
-          rel="noreferrer"
+        <button
+          id="openBooking"
+          type="button"
           class="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 font-mono text-sm font-semibold text-black transition-opacity hover:opacity-90"
         >
           Book a Meeting
-          <span aria-hidden="true">↗</span>
-        </a>
+          <span aria-hidden="true">→</span>
+        </button>
       </div>
     </div>
   </section>
+
+  <!--
+    The booking itself: the meeting type's open times from the API, then a
+    short form with its own spam check, booked through the API. Closing the
+    dialog starts over; it stays open while a booking is being made.
+  -->
+  <dialog
+    id="bookingDialog"
+    aria-label="Book a meeting"
+    data-api-base={apiBase}
+    data-type-id={typeId}
+    data-site-key={turnstileSiteKey}
+    class="m-auto max-h-[90vh] w-[min(40rem,calc(100%-2rem))] overflow-y-auto rounded-2xl border border-white/10 bg-slate-950 p-6 text-slate-100 backdrop:bg-black/70"
+  >
+    <div class="mb-4 flex items-center justify-between">
+      <p class="font-display text-lg tracking-tight">Book a meeting</p>
+      <button
+        id="closeBooking"
+        type="button"
+        aria-label="Close"
+        class="font-mono text-sm text-slate-500 hover:text-accent disabled:opacity-50"
+      >
+        ✕
+      </button>
+    </div>
+
+    <div class="space-y-5">
+      <p id="bookingStatus" class="text-sm text-slate-400" role="status"></p>
+
+      <div id="bookingSummary" class="hidden">
+        <p id="bookingTitle" class="text-sm font-medium text-slate-100"></p>
+        <p id="bookingMeta" class="text-xs text-slate-400"></p>
+      </div>
+
+      <div id="bookingTimes" class="space-y-4"></div>
+
+      <form id="bookingForm" class="hidden space-y-3" novalidate>
+        <p class="text-sm text-slate-300">
+          <span id="bookingWhen"></span>
+          <button
+            id="changeTime"
+            type="button"
+            class="ml-2 font-mono text-xs text-slate-500 hover:text-accent"
+          >
+            change
+          </button>
+        </p>
+        <input
+          id="bookingName"
+          name="name"
+          autocomplete="name"
+          placeholder="Your name"
+          required
+          class="w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-white/25 focus:outline-none"
+        />
+        <input
+          id="bookingEmail"
+          name="email"
+          type="email"
+          autocomplete="email"
+          placeholder="Your email"
+          required
+          class="w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-white/25 focus:outline-none"
+        />
+        <div id="bookingChallenge"></div>
+        <button
+          id="bookingSubmit"
+          type="submit"
+          class="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-2.5 font-mono text-sm font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-50"
+        >
+          Book →
+        </button>
+      </form>
+
+      <p id="bookingError" class="hidden text-sm text-red-400" role="alert"></p>
+
+      <div
+        id="bookingDone"
+        class="hidden rounded-xl border border-accent/40 bg-accent/5 px-5 py-4 text-sm"
+        role="status"
+      >
+        <p id="bookingDoneTitle" class="font-medium text-slate-100"></p>
+        <p id="bookingDoneNote" class="mt-1 text-slate-400"></p>
+      </div>
+    </div>
+  </dialog>
 
   <script
     src="https://challenges.cloudflare.com/turnstile/v0/api.js"
@@ -44,6 +132,21 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? "";
   ></script>
 
   <script>
+    import {
+      book,
+      bookingBody,
+      fetchAvailability,
+      groupByDay,
+      whenText,
+      type Availability,
+    } from "../../lib/booking";
+
+    type Turnstile = {
+      render: (el: HTMLElement, opts: Record<string, unknown>) => string;
+      remove: (id: string) => void;
+      reset: (id: string) => void;
+    };
+
     function onTurnstileVerified(_token: string) {
       const content = document.getElementById("bookingContent");
       if (!content) return;
@@ -51,5 +154,199 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? "";
     }
 
     window.onTurnstileVerified = onTurnstileVerified;
+
+    const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const dialog = $<HTMLDialogElement>("bookingDialog");
+    const apiBase = dialog.dataset.apiBase ?? "";
+    const typeId = dialog.dataset.typeId ?? "";
+    const siteKey = dialog.dataset.siteKey ?? "";
+    const statusEl = $("bookingStatus");
+    const summary = $("bookingSummary");
+    const timesEl = $("bookingTimes");
+    const form = $<HTMLFormElement>("bookingForm");
+    const whenEl = $("bookingWhen");
+    const nameEl = $<HTMLInputElement>("bookingName");
+    const emailEl = $<HTMLInputElement>("bookingEmail");
+    const challengeEl = $("bookingChallenge");
+    const submitEl = $<HTMLButtonElement>("bookingSubmit");
+    const closeEl = $<HTMLButtonElement>("closeBooking");
+    const errorEl = $("bookingError");
+    const doneEl = $("bookingDone");
+
+    let availability: Availability | null = null;
+    let startsAt: string | null = null;
+    let token = "";
+    let widgetId: string | null = null;
+    let busy = false;
+
+    const turnstile = () => (window as unknown as { turnstile?: Turnstile }).turnstile;
+
+    function show(el: HTMLElement, visible: boolean) {
+      el.classList.toggle("hidden", !visible);
+    }
+
+    function setError(message: string) {
+      errorEl.textContent = message;
+      show(errorEl, message !== "");
+    }
+
+    function setBusy(value: boolean) {
+      busy = value;
+      submitEl.disabled = value;
+      closeEl.disabled = value;
+      submitEl.textContent = value ? "Booking…" : "Book →";
+    }
+
+    function dropChallenge() {
+      const api = turnstile();
+      if (widgetId && api) api.remove(widgetId);
+      widgetId = null;
+      token = "";
+    }
+
+    function renderTimes() {
+      timesEl.replaceChildren();
+      if (!availability) return;
+      const days = groupByDay(availability.slots, availability.type.time_zone);
+      if (days.length === 0) {
+        const none = document.createElement("p");
+        none.className = "text-sm text-slate-400";
+        none.textContent = "No open times right now. Check back soon, or use the contact page.";
+        timesEl.append(none);
+        return;
+      }
+      for (const day of days) {
+        const block = document.createElement("div");
+        block.className = "space-y-2";
+        const label = document.createElement("p");
+        label.className = "font-mono text-xs uppercase tracking-widest text-slate-500";
+        label.textContent = day.label;
+        const row = document.createElement("div");
+        row.className = "flex flex-wrap gap-2";
+        for (const slot of day.slots) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className =
+            "rounded-full border border-white/15 bg-white/[0.03] px-3 py-1.5 font-mono text-xs text-slate-200 transition-colors hover:border-accent hover:text-accent";
+          button.textContent = slot.label;
+          button.addEventListener("click", () => chooseTime(slot.starts_at));
+          row.append(button);
+        }
+        block.append(label, row);
+        timesEl.append(block);
+      }
+    }
+
+    function chooseTime(at: string | null) {
+      startsAt = at;
+      setError("");
+      dropChallenge();
+      show(timesEl, at === null);
+      show(form, at !== null);
+      if (at === null || !availability) return;
+      whenEl.textContent = whenText(at, availability.type.time_zone);
+      const api = turnstile();
+      if (!api) {
+        setError("The spam check could not load. Refresh and try again.");
+        return;
+      }
+      widgetId = api.render(challengeEl, {
+        sitekey: siteKey,
+        theme: "dark",
+        callback: (value: string) => (token = value),
+        "expired-callback": () => (token = ""),
+      });
+    }
+
+    async function load() {
+      availability = null;
+      statusEl.textContent = "Loading open times…";
+      show(summary, false);
+      timesEl.replaceChildren();
+      try {
+        availability = await fetchAvailability(apiBase, typeId);
+      } catch (e) {
+        statusEl.textContent = "";
+        setError(e instanceof Error ? e.message : String(e));
+        return;
+      }
+      statusEl.textContent = "";
+      $("bookingTitle").textContent = availability.type.title;
+      $("bookingMeta").textContent =
+        `${availability.type.duration_minutes} minutes with ${availability.type.person} · ` +
+        `times in ${availability.type.time_zone}`;
+      show(summary, true);
+      renderTimes();
+    }
+
+    function reset() {
+      dropChallenge();
+      startsAt = null;
+      availability = null;
+      setBusy(false);
+      setError("");
+      form.reset();
+      show(form, false);
+      show(timesEl, true);
+      show(doneEl, false);
+    }
+
+    $("openBooking").addEventListener("click", () => {
+      reset();
+      dialog.showModal();
+      void load();
+    });
+    closeEl.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("cancel", (e) => {
+      if (busy) e.preventDefault();
+    });
+    dialog.addEventListener("click", (e) => {
+      // A click on the backdrop lands on the dialog itself.
+      if (e.target === dialog && !busy) dialog.close();
+    });
+    dialog.addEventListener("close", reset);
+    $("changeTime").addEventListener("click", () => chooseTime(null));
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!startsAt || !availability) return;
+      if (!nameEl.value.trim() || !emailEl.value.trim()) {
+        setError("Fill in your name and email.");
+        return;
+      }
+      if (!token) {
+        setError("Complete the spam check first.");
+        return;
+      }
+      setBusy(true);
+      setError("");
+      const result = await book(
+        apiBase,
+        typeId,
+        bookingBody({ startsAt, name: nameEl.value, email: emailEl.value, turnstileToken: token }),
+      );
+      setBusy(false);
+      if (result.ok) {
+        dropChallenge();
+        show(form, false);
+        show(timesEl, false);
+        show(summary, false);
+        $("bookingDoneTitle").textContent =
+          `Booked: ${availability.type.title}, ${whenText(result.startsAt, availability.type.time_zone)}.`;
+        $("bookingDoneNote").textContent = `A confirmation is on its way to ${emailEl.value.trim()}.`;
+        show(doneEl, true);
+        return;
+      }
+      setError(result.message);
+      // A token is good for one check: the next try needs a fresh one.
+      token = "";
+      const api = turnstile();
+      if (widgetId && api) api.reset(widgetId);
+      if (result.status === 409) {
+        chooseTime(null);
+        setError(result.message);
+        void load();
+      }
+    });
   </script>
 </Page>

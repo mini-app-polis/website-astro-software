@@ -1,0 +1,155 @@
+// Booking a meeting through the API (GET /v1/booking/types/{id}/availability,
+// POST .../bookings): the open times of one booking type, grouped by day, and
+// booking one. YouCanBookMe is the engine underneath; the visitor never
+// leaves the site.
+//
+// A copy of the WCS site's booking library, trimmed to what a free booking
+// type needs: no price options, payment or address. The two copies are kept
+// in step by hand.
+
+/** What the availability route says of a booking type. */
+export interface BookingType {
+  id: string;
+  title: string;
+  person: string;
+  duration_minutes: number;
+  time_zone: string;
+}
+
+export interface Slot {
+  starts_at: string;
+  ends_at: string;
+}
+
+export interface Availability {
+  type: BookingType;
+  slots: Slot[];
+}
+
+/** One day's open times, in the booked person's time zone. */
+export interface Day {
+  key: string;
+  label: string;
+  slots: { starts_at: string; label: string }[];
+}
+
+/** The open times grouped by day, in ``timeZone``, in order. */
+export function groupByDay(slots: Slot[], timeZone: string, locale = "en-US"): Day[] {
+  const dayKey = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const dayLabel = new Intl.DateTimeFormat(locale, {
+    timeZone,
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+  const timeLabel = new Intl.DateTimeFormat(locale, {
+    timeZone,
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const days = new Map<string, Day>();
+  const ordered = [...slots].sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  for (const slot of ordered) {
+    const at = new Date(slot.starts_at);
+    const key = dayKey.format(at);
+    let day = days.get(key);
+    if (!day) {
+      day = { key, label: dayLabel.format(at), slots: [] };
+      days.set(key, day);
+    }
+    day.slots.push({ starts_at: slot.starts_at, label: timeLabel.format(at) });
+  }
+  return [...days.values()];
+}
+
+/** One open time as the visitor reads it: "Fri, Dec 18 at 9:00 AM". */
+export function whenText(startsAt: string, timeZone: string, locale = "en-US"): string {
+  const day = groupByDay([{ starts_at: startsAt, ends_at: startsAt }], timeZone, locale)[0];
+  return `${day?.label} at ${day?.slots[0]?.label}`;
+}
+
+/** The booking request's body. */
+export function bookingBody(input: {
+  startsAt: string;
+  name: string;
+  email: string;
+  turnstileToken: string;
+}): Record<string, string> {
+  return {
+    starts_at: input.startsAt,
+    name: input.name.trim(),
+    email: input.email.trim(),
+    turnstile_token: input.turnstileToken,
+  };
+}
+
+/** What the visitor is told when a booking is refused, by the API's error code. */
+export function bookingError(status: number, code?: string): string {
+  if (status === 409 || code === "slot_taken") {
+    return "That time was just taken. Pick another one.";
+  }
+  if (code === "challenge_failed") return "The spam check did not pass. Try again.";
+  if (status === 422) return "Check your name, email and the time chosen, then try again.";
+  return "The booking could not be made just now. Try again in a moment, or use the contact page.";
+}
+
+function apiError(body: unknown): string | undefined {
+  if (body && typeof body === "object" && "error" in body) {
+    const error = (body as { error?: { code?: unknown } }).error;
+    if (error && typeof error.code === "string") return error.code;
+  }
+  return undefined;
+}
+
+/** A type's open times. Throws with a visitor-facing message on failure. */
+export async function fetchAvailability(
+  apiBase: string,
+  typeId: string,
+  fetcher: typeof fetch = fetch,
+): Promise<Availability> {
+  const base = apiBase.replace(/\/$/, "");
+  const failed = new Error("Open times could not be loaded just now. Try again in a moment.");
+  let res: Response;
+  try {
+    res = await fetcher(`${base}/v1/booking/types/${encodeURIComponent(typeId)}/availability`, {
+      headers: { accept: "application/json" },
+    });
+  } catch {
+    throw failed;
+  }
+  if (!res.ok) throw failed;
+  return (await res.json()).data as Availability;
+}
+
+export type BookResult =
+  | { ok: true; bookingId: string; startsAt: string; endsAt: string }
+  | { ok: false; status: number; message: string };
+
+/** Book one open time. Never throws for a refusal: it says why instead. */
+export async function book(
+  apiBase: string,
+  typeId: string,
+  body: Record<string, string>,
+  fetcher: typeof fetch = fetch,
+): Promise<BookResult> {
+  const base = apiBase.replace(/\/$/, "");
+  let res: Response;
+  try {
+    res = await fetcher(`${base}/v1/booking/types/${encodeURIComponent(typeId)}/bookings`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", accept: "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    return { ok: false, status: 0, message: bookingError(0) };
+  }
+  const json = await res.json().catch(() => null);
+  if (!res.ok) return { ok: false, status: res.status, message: bookingError(res.status, apiError(json)) };
+  const data = json.data;
+  return { ok: true, bookingId: data.booking_id, startsAt: data.starts_at, endsAt: data.ends_at };
+}
