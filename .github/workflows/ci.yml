@@ -106,8 +106,9 @@ jobs:
 
   # The booking page end to end (tests/e2e): built against a stub API, then
   # driven in Chrome, with the API and Turnstile stubbed in the browser, so
-  # nothing is booked. On every push and pull request, beside the pipeline.
+  # nothing is booked. On every push and pull request, after the pipeline.
   e2e:
+    needs: pipeline
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
