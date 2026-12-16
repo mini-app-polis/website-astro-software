@@ -1,3 +1,15 @@
+# [2.7.0](https://github.com/mini-app-polis/website-astro-software/compare/v2.6.2...v2.7.0) (2026-12-16)
+
+
+### Bug Fixes
+
+* **deps:** bump semver to 7.8.6 for GHSA-rfgr-cjwv-66j6 ([6b5c90a](https://github.com/mini-app-polis/website-astro-software/commit/6b5c90a033a8f1b22f0dbc55ae04b68bc267ba42))
+
+
+### Features
+
+* **booking:** book a general meeting on the booking page through the API ([4b18fa7](https://github.com/mini-app-polis/website-astro-software/commit/4b18fa75ef672ad0e8ec6ee8c6e1b89be047ce55))
+
 ## [2.6.2](https://github.com/mini-app-polis/website-astro-software/compare/v2.6.1...v2.6.2) (2026-12-14)
 
 
