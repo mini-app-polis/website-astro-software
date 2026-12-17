@@ -8,11 +8,15 @@ import {
   book,
   bookingBody,
   bookingError,
+  defaultLength,
   fetchAvailability,
   groupByDay,
+  lengthLabel,
+  lengthsText,
   monthLabel,
   monthOf,
   monthWeeks,
+  openLengths,
   shiftMonth,
   timeZoneChoices,
   timeZoneLabel,
@@ -158,4 +162,38 @@ test("the same open time lands on the day and hour of the zone it is shown in", 
     [["2026-12-19", "12:00 AM"]],
   );
   assert.equal(whenText("2026-12-19T05:00:00Z", "America/New_York"), "Sat, Dec 19 at 12:00 AM");
+});
+
+const LENGTHS = {
+  type: { ...TYPE, duration_minutes: 29, lengths: [29, 14, 44, 59].map((minutes) => ({ minutes, prices: [] })) },
+  slots: [
+    { starts_at: "2027-01-08T15:00:00Z", ends_at: "2027-01-08T15:29:00Z", lengths: [29, 14, 44] },
+    { starts_at: "2027-01-08T15:30:00Z", ends_at: "2027-01-08T15:44:00Z", lengths: [14] },
+  ],
+};
+
+test("the lengths open at a time read shortest first, and a type with one length has none", () => {
+  assert.deepEqual(openLengths(LENGTHS, "2027-01-08T15:00:00Z"), [14, 29, 44]);
+  assert.deepEqual(openLengths(LENGTHS, "2027-01-08T15:30:00Z"), [14]);
+  assert.deepEqual(openLengths(LENGTHS, "2027-01-09T15:00:00Z"), []);
+  assert.deepEqual(openLengths({ type: TYPE, slots: [{ starts_at: "x", ends_at: "y" }] }, "x"), []);
+});
+
+test("the type's default length is chosen first when open, else the shortest", () => {
+  assert.equal(defaultLength(LENGTHS, [14, 29, 44]), 29);
+  assert.equal(defaultLength(LENGTHS, [14]), 14);
+  assert.equal(defaultLength(LENGTHS, []), undefined);
+});
+
+test("lengths read as words", () => {
+  assert.equal(lengthLabel(29), "29 minutes");
+  assert.equal(lengthsText(LENGTHS.type), "14, 29, 44 or 59 minutes");
+  assert.equal(lengthsText(TYPE), "60 minutes");
+});
+
+test("the request carries the length only when one was chosen", () => {
+  const base = { startsAt: "2027-01-08T15:00:00Z", name: "Ann", email: "a@b.co", turnstileToken: "t" };
+  assert.equal(bookingBody({ ...base, minutes: 14 }).minutes, 14);
+  assert.equal("minutes" in bookingBody(base), false);
+  assert.match(bookingError(422, "invalid_length"), /length is not offered/);
 });

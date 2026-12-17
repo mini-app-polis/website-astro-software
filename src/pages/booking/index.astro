@@ -43,8 +43,9 @@ const typeId = "general-meeting";
     The booking itself: the meeting type's open times from the API, picked as
     YouCanBookMe lays them out (a month calendar of the open days, the first
     chosen to start, and that day's times beside it) in the visitor's own time
-    zone, which they can change; then a short form with its own spam check,
-    booked through the API. Closing the
+    zone, which they can change; then, when the meeting can be booked at more
+    than one length, the lengths open at the time chosen; then a short form
+    with its own spam check, booked through the API. Closing the
     dialog starts over; it stays open while a booking is being made.
   -->
   <dialog
@@ -95,6 +96,10 @@ const typeId = "general-meeting";
             change
           </button>
         </p>
+        <fieldset id="bookingLengths" class="hidden space-y-2">
+          <legend class="mb-1 text-xs text-slate-400">Length</legend>
+          <div id="bookingLengthOptions" class="space-y-2"></div>
+        </fieldset>
         <input
           id="bookingName"
           name="name"
@@ -145,11 +150,15 @@ const typeId = "general-meeting";
     import {
       book,
       bookingBody,
+      defaultLength,
       fetchAvailability,
       groupByDay,
+      lengthLabel,
+      lengthsText,
       monthLabel,
       monthOf,
       monthWeeks,
+      openLengths,
       shiftMonth,
       timeZoneChoices,
       timeZoneLabel,
@@ -182,6 +191,8 @@ const typeId = "general-meeting";
     const summary = $("bookingSummary");
     const timesEl = $("bookingTimes");
     const zoneEl = $<HTMLSelectElement>("bookingZone");
+    const lengthsEl = $("bookingLengths");
+    const lengthOptionsEl = $("bookingLengthOptions");
     const form = $<HTMLFormElement>("bookingForm");
     const whenEl = $("bookingWhen");
     const nameEl = $<HTMLInputElement>("bookingName");
@@ -194,6 +205,8 @@ const typeId = "general-meeting";
 
     let availability: Availability | null = null;
     let startsAt: string | null = null;
+    // The length chosen at that time, for a meeting with lengths.
+    let minutes: number | undefined;
     // The visitor's pick of time zone, day and month shown; unset, their own
     // zone, the first open day and its month.
     let zone: string | null = null;
@@ -339,8 +352,27 @@ const typeId = "general-meeting";
       timesEl.append(layout);
     }
 
+    function renderLengths(at: string | null) {
+      lengthOptionsEl.replaceChildren();
+      const open = at && availability ? openLengths(availability, at) : [];
+      minutes = availability ? defaultLength(availability, open) : undefined;
+      show(lengthsEl, open.length > 0);
+      for (const m of open) {
+        const label = el("label", "flex cursor-pointer items-center gap-3 text-sm text-slate-200");
+        const input = el("input");
+        input.type = "radio";
+        input.name = "length";
+        input.value = String(m);
+        input.checked = m === minutes;
+        input.addEventListener("change", () => (minutes = m));
+        label.append(input, el("span", "", lengthLabel(m)));
+        lengthOptionsEl.append(label);
+      }
+    }
+
     function chooseTime(at: string | null) {
       startsAt = at;
+      renderLengths(at);
       setError("");
       dropChallenge();
       show(timesEl, at === null);
@@ -377,7 +409,7 @@ const typeId = "general-meeting";
       }
       statusEl.textContent = "";
       $("bookingTitle").textContent = availability.type.title;
-      $("bookingMeta").textContent = `${availability.type.duration_minutes} minutes with ${availability.type.person}`;
+      $("bookingMeta").textContent = `${lengthsText(availability.type)} with ${availability.type.person}`;
       show(summary, true);
       renderZones();
       renderTimes();
@@ -389,6 +421,8 @@ const typeId = "general-meeting";
       availability = null;
       dayKey = null;
       month = null;
+      minutes = undefined;
+      renderLengths(null);
       zoneEl.disabled = false;
       setBusy(false);
       setError("");
@@ -436,7 +470,7 @@ const typeId = "general-meeting";
       const result = await book(
         apiBase,
         typeId,
-        bookingBody({ startsAt, name: nameEl.value, email: emailEl.value, turnstileToken: token }),
+        bookingBody({ startsAt, name: nameEl.value, email: emailEl.value, turnstileToken: token, minutes }),
       );
       setBusy(false);
       if (result.ok) {
@@ -445,7 +479,8 @@ const typeId = "general-meeting";
         show(timesEl, false);
         show(summary, false);
         $("bookingDoneTitle").textContent =
-          `Booked: ${availability.type.title}, ${whenText(result.startsAt, timeZone())}.`;
+          `Booked: ${availability.type.title}, ${whenText(result.startsAt, timeZone())}` +
+          (minutes !== undefined ? `, ${lengthLabel(minutes)}.` : ".");
         $("bookingDoneNote").textContent = `A confirmation is on its way to ${emailEl.value.trim()}.`;
         show(doneEl, true);
         return;

@@ -5,20 +5,33 @@
 //
 // A copy of the WCS site's booking library, trimmed to what a free booking
 // type needs: no price options, payment or address. The two copies are kept
-// in step by hand.
+// in step by hand. This one also offers a type's lengths: when the type's
+// YouCanBookMe page lets the booker choose how long the meeting is, the API
+// lists the lengths and which are open at each time, and the booking carries
+// the length chosen.
+
+/** One length a type can be booked at. */
+export interface Length {
+  minutes: number;
+}
 
 /** What the availability route says of a booking type. */
 export interface BookingType {
   id: string;
   title: string;
   person: string;
+  /** With lengths, the default's. */
   duration_minutes: number;
   time_zone: string;
+  /** The lengths to choose from, the default first; none for one length. */
+  lengths?: Length[];
 }
 
 export interface Slot {
   starts_at: string;
   ends_at: string;
+  /** With lengths, the minutes open at this time. */
+  lengths?: number[];
 }
 
 export interface Availability {
@@ -132,19 +145,50 @@ export function monthWeeks(month: string): (string | null)[][] {
   return weeks;
 }
 
-/** The booking request's body. */
+/** The lengths open at one time, shortest first; none for a type with one
+ * length. */
+export function openLengths(availability: Availability, startsAt: string): number[] {
+  if (!availability.type.lengths?.length) return [];
+  const slot = availability.slots.find((s) => s.starts_at === startsAt);
+  return [...(slot?.lengths ?? [])].sort((a, b) => a - b);
+}
+
+/** The length chosen first at a time: the type's default when it is open
+ * then, else the shortest open. */
+export function defaultLength(availability: Availability, open: number[]): number | undefined {
+  const preferred = availability.type.lengths?.[0]?.minutes;
+  return preferred !== undefined && open.includes(preferred) ? preferred : open[0];
+}
+
+/** A length as the visitor reads it: "29 minutes". */
+export function lengthLabel(minutes: number): string {
+  return `${minutes} minutes`;
+}
+
+/** How long the type's bookings last, as the visitor reads it: "60 minutes",
+ * or "14, 29 or 44 minutes" for a type with lengths. */
+export function lengthsText(type: BookingType): string {
+  const all = (type.lengths ?? []).map((l) => l.minutes).sort((a, b) => a - b);
+  if (all.length < 2) return lengthLabel(type.duration_minutes);
+  return `${all.slice(0, -1).join(", ")} or ${all[all.length - 1]} minutes`;
+}
+
+/** The booking request's body; the length only when one was chosen. */
 export function bookingBody(input: {
   startsAt: string;
   name: string;
   email: string;
   turnstileToken: string;
-}): Record<string, string> {
-  return {
+  minutes?: number;
+}): Record<string, string | number> {
+  const body: Record<string, string | number> = {
     starts_at: input.startsAt,
     name: input.name.trim(),
     email: input.email.trim(),
     turnstile_token: input.turnstileToken,
   };
+  if (input.minutes !== undefined) body.minutes = input.minutes;
+  return body;
 }
 
 /** What the visitor is told when a booking is refused, by the API's error code. */
@@ -153,6 +197,7 @@ export function bookingError(status: number, code?: string): string {
     return "That time was just taken. Pick another one.";
   }
   if (code === "challenge_failed") return "The spam check did not pass. Try again.";
+  if (code === "invalid_length") return "That length is not offered. Pick another one.";
   if (status === 422) return "Check your name, email and the time chosen, then try again.";
   return "The booking could not be made just now. Try again in a moment, or use the contact page.";
 }
@@ -193,7 +238,7 @@ export type BookResult =
 export async function book(
   apiBase: string,
   typeId: string,
-  body: Record<string, string>,
+  body: Record<string, string | number>,
   fetcher: typeof fetch = fetch,
 ): Promise<BookResult> {
   const base = apiBase.replace(/\/$/, "");
