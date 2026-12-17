@@ -174,10 +174,17 @@ test("GET /v1/booking/types/general-meeting/availability — the booking page's 
     duration_minutes: "number",
     time_zone: "string",
   }, `${path}.type`);
-  assert.ok(Array.isArray(slots), `${path} slots is not a list`);
-  slots.slice(0, 5).forEach((slot, i) =>
-    expectShape(slot, { starts_at: "string", ends_at: "string" }, `${path}.slots[${i}]`),
+  // The meeting's lengths, from its YouCanBookMe page: each open time says
+  // which are open then.
+  assert.ok(Array.isArray(type.lengths), `${path} type.lengths is not a list`);
+  type.lengths.forEach((length, i) =>
+    expectShape(length, { minutes: "number" }, `${path}.type.lengths[${i}]`),
   );
+  assert.ok(Array.isArray(slots), `${path} slots is not a list`);
+  slots.slice(0, 5).forEach((slot, i) => {
+    expectShape(slot, { starts_at: "string", ends_at: "string" }, `${path}.slots[${i}]`);
+    assert.ok(Array.isArray(slot.lengths), `${path}.slots[${i}].lengths is not a list`);
+  });
 });
 
 test("POST /v1/booking/types/general-meeting/bookings without a Turnstile token is refused", async () => {

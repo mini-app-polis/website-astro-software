@@ -1,11 +1,12 @@
 // The booking page end to end, in a real browser: the Turnstile gate, the
-// meeting's open times, the form and the booking, a time taken meanwhile and
+// meeting's open times picked day first in the visitor's time zone, the form and the booking, a time taken meanwhile and
 // an API that fails. The built site is served by `astro preview`; the API
 // and Turnstile are stubbed in the browser, so nothing is booked and no
 // challenge is solved. Run with `npm run test:e2e`, which builds the site
 // against the stub API first.
 //
-// The browser is Chrome: CHROME_PATH if set, else the installed Chrome.
+// The browser is Chrome: CHROME_PATH if set, else the installed Chrome. It
+// runs in Chicago's time zone, so the visitor's own zone is known.
 
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -26,6 +27,7 @@ const TYPE = {
 const SLOTS = [
   { starts_at: "2027-01-08T15:00:00Z", ends_at: "2027-01-08T16:00:00Z" },
   { starts_at: "2027-01-08T17:00:00Z", ends_at: "2027-01-08T18:00:00Z" },
+  { starts_at: "2027-01-12T16:00:00Z", ends_at: "2027-01-12T17:00:00Z" },
 ];
 
 // Stands in for Turnstile: the page's gate passes at once, and a widget the
@@ -74,7 +76,8 @@ after(async () => {
 
 /** The booking page with the API answering as `api` says; returns what was booked. */
 async function openPage(api) {
-  const page = await browser.newPage();
+  const context = await browser.newContext({ timezoneId: "America/Chicago" });
+  const page = await context.newPage();
   const booked = [];
   await page.route("https://challenges.cloudflare.com/**", (route) =>
     route.fulfill({ contentType: "text/javascript", body: FAKE_TURNSTILE }),
@@ -120,11 +123,109 @@ test("the times are shown and a time is booked", async () => {
   await page.getByRole("button", { name: "Book →" }).click();
 
   await page.getByText("Booked: General meeting, Fri, Jan 8 at 9:00 AM.").waitFor();
+  assert.equal(await page.locator("#bookingZone").inputValue(), "America/Chicago");
   assert.deepEqual(booked, [
     { starts_at: SLOTS[0].starts_at, name: "Ann Example", email: "ann@example.com", turnstile_token: "e2e-token" },
   ]);
   assert.equal(await page.getByRole("link", { name: /youcanbook/i }).count(), 0);
   await page.close();
+});
+
+test("the first open day is chosen, and another day shows its own times", async () => {
+  const { page } = await openPage({
+    availability: () => [200, { data: { type: TYPE, slots: SLOTS } }],
+    book: () => [500, {}],
+  });
+  await page.getByRole("button", { name: "Book a Meeting" }).click();
+  await page.getByText("January 2027").waitFor();
+  assert.equal(await page.getByRole("button", { name: "Fri, Jan 8" }).getAttribute("aria-pressed"), "true");
+  assert.equal(await page.getByRole("button", { name: "10:00 AM" }).count(), 0);
+
+  await page.getByRole("button", { name: "Tue, Jan 12" }).click();
+  await page.getByRole("button", { name: "10:00 AM" }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "9:00 AM" }).count(), 0);
+  // Days without open times cannot be chosen.
+  assert.equal(await page.getByRole("button", { name: "Sat, Jan 9" }).count(), 0);
+  await page.close();
+});
+
+test("another time zone shows the times in it and books the same moment", async () => {
+  const { page, booked } = await openPage({
+    availability: () => [200, { data: { type: TYPE, slots: SLOTS } }],
+    book: () => [200, { data: { booking_id: "bk_2", starts_at: SLOTS[0].starts_at, ends_at: SLOTS[0].ends_at } }],
+  });
+  await page.getByRole("button", { name: "Book a Meeting" }).click();
+  await page.locator("#bookingZone").selectOption("America/New_York");
+  await page.getByRole("button", { name: "10:00 AM" }).click();
+  await page.getByText("Fri, Jan 8 at 10:00 AM (America/New York)").waitFor();
+  await page.getByPlaceholder("Your name").fill("Ann Example");
+  await page.getByPlaceholder("Your email").fill("ann@example.com");
+  await page.getByRole("button", { name: "Book →" }).click();
+
+  await page.getByText("Booked: General meeting, Fri, Jan 8 at 10:00 AM.").waitFor();
+  assert.equal(booked[0].starts_at, SLOTS[0].starts_at);
+  await page.close();
+});
+
+// A meeting whose YouCanBookMe page offers lengths, as the API answers it.
+const LENGTHS_TYPE = {
+  ...TYPE,
+  duration_minutes: 29,
+  lengths: [29, 14, 44, 59].map((minutes) => ({ minutes, prices: [] })),
+};
+const LENGTHS_SLOTS = [
+  { starts_at: "2027-01-08T15:00:00Z", ends_at: "2027-01-08T15:29:00Z", lengths: [29, 14, 44] },
+  { starts_at: "2027-01-08T15:30:00Z", ends_at: "2027-01-08T15:44:00Z", lengths: [14] },
+];
+
+test("a meeting with lengths offers those open at the time and books the one chosen", async () => {
+  const { page, booked } = await openPage({
+    availability: () => [200, { data: { type: LENGTHS_TYPE, slots: LENGTHS_SLOTS } }],
+    book: () => [200, { data: { booking_id: "bk_3", starts_at: LENGTHS_SLOTS[0].starts_at, ends_at: "x" } }],
+  });
+  await page.getByRole("button", { name: "Book a Meeting" }).click();
+  await page.getByText("14, 29, 44 or 59 minutes with Kaiano Levine").waitFor();
+
+  await page.getByRole("button", { name: "9:00 AM" }).click();
+  const lengths = page.getByRole("radio");
+  assert.deepEqual(await lengths.evaluateAll((els) => els.map((e) => e.value)), ["14", "29", "44"]);
+  assert.equal(await page.getByLabel("29 minutes").isChecked(), true);
+  await page.getByLabel("44 minutes").check();
+  await page.getByPlaceholder("Your name").fill("Ann Example");
+  await page.getByPlaceholder("Your email").fill("ann@example.com");
+  await page.getByRole("button", { name: "Book →" }).click();
+
+  await page.getByText("Booked: General meeting, Fri, Jan 8 at 9:00 AM, 44 minutes.").waitFor();
+  assert.equal(booked[0].minutes, 44);
+  await page.close();
+});
+
+test("a time open at one length offers only that one, and a meeting with one length offers none", async () => {
+  const { page, booked } = await openPage({
+    availability: () => [200, { data: { type: LENGTHS_TYPE, slots: LENGTHS_SLOTS } }],
+    book: () => [200, { data: { booking_id: "bk_4", starts_at: LENGTHS_SLOTS[1].starts_at, ends_at: "x" } }],
+  });
+  await page.getByRole("button", { name: "Book a Meeting" }).click();
+  await page.getByRole("button", { name: "9:30 AM" }).click();
+  assert.equal(await page.getByRole("radio").count(), 1);
+  assert.equal(await page.getByLabel("14 minutes").isChecked(), true);
+  await page.getByPlaceholder("Your name").fill("Ann Example");
+  await page.getByPlaceholder("Your email").fill("ann@example.com");
+  await page.getByRole("button", { name: "Book →" }).click();
+  await page.getByText("14 minutes.").waitFor();
+  assert.equal(booked[0].minutes, 14);
+  await page.close();
+
+  const plain = await openPage({
+    availability: () => [200, { data: { type: TYPE, slots: SLOTS } }],
+    book: () => [500, {}],
+  });
+  await plain.page.getByRole("button", { name: "Book a Meeting" }).click();
+  await plain.page.getByRole("button", { name: "9:00 AM" }).click();
+  await plain.page.getByPlaceholder("Your name").waitFor();
+  assert.equal(await plain.page.getByRole("radio").count(), 0);
+  assert.equal(await plain.page.locator("#bookingLengths").isVisible(), false);
+  await plain.page.close();
 });
 
 test("a time taken meanwhile says so and shows the times again", async () => {

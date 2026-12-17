@@ -40,8 +40,12 @@ const typeId = "general-meeting";
   </section>
 
   <!--
-    The booking itself: the meeting type's open times from the API, then a
-    short form with its own spam check, booked through the API. Closing the
+    The booking itself: the meeting type's open times from the API, picked as
+    YouCanBookMe lays them out (a month calendar of the open days, the first
+    chosen to start, and that day's times beside it) in the visitor's own time
+    zone, which they can change; then, when the meeting can be booked at more
+    than one length, the lengths open at the time chosen; then a short form
+    with its own spam check, booked through the API. Closing the
     dialog starts over; it stays open while a booking is being made.
   -->
   <dialog
@@ -70,6 +74,13 @@ const typeId = "general-meeting";
       <div id="bookingSummary" class="hidden">
         <p id="bookingTitle" class="text-sm font-medium text-slate-100"></p>
         <p id="bookingMeta" class="text-xs text-slate-400"></p>
+        <label class="mt-3 flex items-center gap-2 text-xs text-slate-400">
+          Time zone
+          <select
+            id="bookingZone"
+            class="max-w-[14rem] rounded-lg border border-white/10 bg-slate-950 px-2 py-1 text-xs text-slate-200 focus:border-white/25 focus:outline-none"
+          ></select>
+        </label>
       </div>
 
       <div id="bookingTimes" class="space-y-4"></div>
@@ -85,6 +96,10 @@ const typeId = "general-meeting";
             change
           </button>
         </p>
+        <fieldset id="bookingLengths" class="hidden space-y-2">
+          <legend class="mb-1 text-xs text-slate-400">Length</legend>
+          <div id="bookingLengthOptions" class="space-y-2"></div>
+        </fieldset>
         <input
           id="bookingName"
           name="name"
@@ -135,10 +150,22 @@ const typeId = "general-meeting";
     import {
       book,
       bookingBody,
+      defaultLength,
       fetchAvailability,
       groupByDay,
+      lengthLabel,
+      lengthsText,
+      monthLabel,
+      monthOf,
+      monthWeeks,
+      openLengths,
+      shiftMonth,
+      timeZoneChoices,
+      timeZoneLabel,
+      visitorTimeZone,
       whenText,
       type Availability,
+      type Day,
     } from "../../lib/booking";
 
     type Turnstile = {
@@ -163,6 +190,9 @@ const typeId = "general-meeting";
     const statusEl = $("bookingStatus");
     const summary = $("bookingSummary");
     const timesEl = $("bookingTimes");
+    const zoneEl = $<HTMLSelectElement>("bookingZone");
+    const lengthsEl = $("bookingLengths");
+    const lengthOptionsEl = $("bookingLengthOptions");
     const form = $<HTMLFormElement>("bookingForm");
     const whenEl = $("bookingWhen");
     const nameEl = $<HTMLInputElement>("bookingName");
@@ -175,6 +205,31 @@ const typeId = "general-meeting";
 
     let availability: Availability | null = null;
     let startsAt: string | null = null;
+    // The length chosen at that time, for a meeting with lengths.
+    let minutes: number | undefined;
+    // The visitor's pick of time zone, day and month shown; unset, their own
+    // zone, the first open day and its month.
+    let zone: string | null = null;
+    let dayKey: string | null = null;
+    let month: string | null = null;
+
+    const DAY =
+      "rounded-lg border border-white/15 py-2 font-mono text-xs text-slate-100 transition-colors hover:border-accent hover:text-accent";
+    const DAY_CHOSEN = "rounded-lg border border-accent bg-accent py-2 font-mono text-xs font-semibold text-black";
+    const NAV =
+      "rounded-full px-2 font-mono text-sm text-slate-400 transition-colors hover:text-accent disabled:opacity-30 disabled:hover:text-slate-400";
+    const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+
+    function timeZone(): string {
+      return zone ?? visitorTimeZone(availability?.type.time_zone ?? "UTC");
+    }
+
+    function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = "") {
+      const node = document.createElement(tag);
+      node.className = className;
+      node.textContent = text;
+      return node;
+    }
     let token = "";
     let widgetId: string | null = null;
     let busy = false;
@@ -204,47 +259,127 @@ const typeId = "general-meeting";
       token = "";
     }
 
+    function renderZones() {
+      if (!availability) return;
+      zoneEl.replaceChildren();
+      for (const z of timeZoneChoices(timeZone(), availability.type.time_zone)) {
+        const option = el("option", "", timeZoneLabel(z));
+        option.value = z;
+        zoneEl.append(option);
+      }
+      zoneEl.value = timeZone();
+    }
+
     function renderTimes() {
       timesEl.replaceChildren();
       if (!availability) return;
-      const days = groupByDay(availability.slots, availability.type.time_zone);
+      const days = groupByDay(availability.slots, timeZone());
       if (days.length === 0) {
-        const none = document.createElement("p");
-        none.className = "text-sm text-slate-400";
-        none.textContent = "No open times right now. Check back soon, or use the contact page.";
-        timesEl.append(none);
+        timesEl.append(el("p", "text-sm text-slate-400", "No open times right now. Check back soon, or use the contact page."));
         return;
       }
-      for (const day of days) {
-        const block = document.createElement("div");
-        block.className = "space-y-2";
-        const label = document.createElement("p");
-        label.className = "font-mono text-xs uppercase tracking-widest text-slate-500";
-        label.textContent = day.label;
-        const row = document.createElement("div");
-        row.className = "flex flex-wrap gap-2";
-        for (const slot of day.slots) {
-          const button = document.createElement("button");
-          button.type = "button";
-          button.className =
-            "rounded-full border border-white/15 bg-white/[0.03] px-3 py-1.5 font-mono text-xs text-slate-200 transition-colors hover:border-accent hover:text-accent";
-          button.textContent = slot.label;
-          button.addEventListener("click", () => chooseTime(slot.starts_at));
-          row.append(button);
+      const day = days.find((d) => d.key === dayKey) ?? days[0];
+      const shown = month ?? monthOf(day.key);
+      const firstMonth = monthOf(days[0].key);
+      const lastMonth = monthOf(days[days.length - 1].key);
+      const byKey = new Map<string, Day>(days.map((d) => [d.key, d]));
+
+      // Another month shows its first open day's times, when it has one.
+      const showMonth = (next: string) => {
+        month = next;
+        const first = days.find((d) => monthOf(d.key) === next);
+        if (first) dayKey = first.key;
+        renderTimes();
+      };
+
+      const layout = el("div", "grid gap-6 sm:grid-cols-[1fr_9rem]");
+      const calendar = el("div");
+      const head = el("div", "mb-3 flex items-center justify-between");
+      const prev = el("button", NAV, "‹");
+      prev.type = "button";
+      prev.setAttribute("aria-label", "Previous month");
+      prev.disabled = shown <= firstMonth;
+      prev.addEventListener("click", () => showMonth(shiftMonth(shown, -1)));
+      const next = el("button", NAV, "›");
+      next.type = "button";
+      next.setAttribute("aria-label", "Next month");
+      next.disabled = shown >= lastMonth;
+      next.addEventListener("click", () => showMonth(shiftMonth(shown, 1)));
+      head.append(prev, el("p", "text-sm font-medium text-slate-100", monthLabel(shown)), next);
+
+      const grid = el("div", "grid grid-cols-7 gap-1 text-center");
+      for (const w of WEEKDAYS) grid.append(el("p", "pb-1 font-mono text-[10px] uppercase tracking-widest text-slate-500", w));
+      for (const key of monthWeeks(shown).flat()) {
+        if (!key) {
+          grid.append(el("span"));
+          continue;
         }
-        block.append(label, row);
-        timesEl.append(block);
+        const open = byKey.get(key);
+        const n = String(Number(key.slice(8)));
+        if (!open) {
+          grid.append(el("span", "py-2 font-mono text-xs text-slate-600", n));
+          continue;
+        }
+        const chosen = key === day.key;
+        const button = el("button", chosen ? DAY_CHOSEN : DAY, n);
+        button.type = "button";
+        button.setAttribute("aria-label", open.label);
+        button.setAttribute("aria-pressed", String(chosen));
+        button.addEventListener("click", () => {
+          dayKey = key;
+          renderTimes();
+        });
+        grid.append(button);
+      }
+      calendar.append(head, grid);
+
+      const column = el("div", "space-y-2");
+      column.append(el("p", "font-mono text-xs uppercase tracking-widest text-slate-500", day.label));
+      const list = el("div", "grid max-h-72 gap-2 overflow-y-auto");
+      for (const slot of day.slots) {
+        const button = el(
+          "button",
+          "w-full rounded-lg border border-white/15 bg-white/[0.03] px-3 py-2 font-mono text-sm text-slate-200 transition-colors hover:border-accent hover:text-accent",
+          slot.label,
+        );
+        button.type = "button";
+        button.addEventListener("click", () => chooseTime(slot.starts_at));
+        list.append(button);
+      }
+      column.append(list);
+
+      layout.append(calendar, column);
+      timesEl.append(layout);
+    }
+
+    function renderLengths(at: string | null) {
+      lengthOptionsEl.replaceChildren();
+      const open = at && availability ? openLengths(availability, at) : [];
+      minutes = availability ? defaultLength(availability, open) : undefined;
+      show(lengthsEl, open.length > 0);
+      for (const m of open) {
+        const label = el("label", "flex cursor-pointer items-center gap-3 text-sm text-slate-200");
+        const input = el("input");
+        input.type = "radio";
+        input.name = "length";
+        input.value = String(m);
+        input.checked = m === minutes;
+        input.addEventListener("change", () => (minutes = m));
+        label.append(input, el("span", "", lengthLabel(m)));
+        lengthOptionsEl.append(label);
       }
     }
 
     function chooseTime(at: string | null) {
       startsAt = at;
+      renderLengths(at);
       setError("");
       dropChallenge();
       show(timesEl, at === null);
       show(form, at !== null);
+      zoneEl.disabled = at !== null;
       if (at === null || !availability) return;
-      whenEl.textContent = whenText(at, availability.type.time_zone);
+      whenEl.textContent = `${whenText(at, timeZone())} (${timeZoneLabel(timeZone())})`;
       const api = turnstile();
       if (!api) {
         setError("The spam check could not load. Refresh and try again.");
@@ -260,6 +395,8 @@ const typeId = "general-meeting";
 
     async function load() {
       availability = null;
+      dayKey = null;
+      month = null;
       statusEl.textContent = "Loading open times…";
       show(summary, false);
       timesEl.replaceChildren();
@@ -272,10 +409,9 @@ const typeId = "general-meeting";
       }
       statusEl.textContent = "";
       $("bookingTitle").textContent = availability.type.title;
-      $("bookingMeta").textContent =
-        `${availability.type.duration_minutes} minutes with ${availability.type.person} · ` +
-        `times in ${availability.type.time_zone}`;
+      $("bookingMeta").textContent = `${lengthsText(availability.type)} with ${availability.type.person}`;
       show(summary, true);
+      renderZones();
       renderTimes();
     }
 
@@ -283,6 +419,11 @@ const typeId = "general-meeting";
       dropChallenge();
       startsAt = null;
       availability = null;
+      dayKey = null;
+      month = null;
+      minutes = undefined;
+      renderLengths(null);
+      zoneEl.disabled = false;
       setBusy(false);
       setError("");
       form.reset();
@@ -306,6 +447,12 @@ const typeId = "general-meeting";
     });
     dialog.addEventListener("close", reset);
     $("changeTime").addEventListener("click", () => chooseTime(null));
+    zoneEl.addEventListener("change", () => {
+      zone = zoneEl.value;
+      dayKey = null;
+      month = null;
+      renderTimes();
+    });
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -323,7 +470,7 @@ const typeId = "general-meeting";
       const result = await book(
         apiBase,
         typeId,
-        bookingBody({ startsAt, name: nameEl.value, email: emailEl.value, turnstileToken: token }),
+        bookingBody({ startsAt, name: nameEl.value, email: emailEl.value, turnstileToken: token, minutes }),
       );
       setBusy(false);
       if (result.ok) {
@@ -332,7 +479,8 @@ const typeId = "general-meeting";
         show(timesEl, false);
         show(summary, false);
         $("bookingDoneTitle").textContent =
-          `Booked: ${availability.type.title}, ${whenText(result.startsAt, availability.type.time_zone)}.`;
+          `Booked: ${availability.type.title}, ${whenText(result.startsAt, timeZone())}` +
+          (minutes !== undefined ? `, ${lengthLabel(minutes)}.` : ".");
         $("bookingDoneNote").textContent = `A confirmation is on its way to ${emailEl.value.trim()}.`;
         show(doneEl, true);
         return;
