@@ -1,3 +1,11 @@
+# [2.8.0](https://github.com/mini-app-polis/website-astro-software/compare/v2.7.0...v2.8.0) (2026-12-17)
+
+
+### Features
+
+* **booking:** choose the meeting's length after the time ([de31da7](https://github.com/mini-app-polis/website-astro-software/commit/de31da7dcb164bb576b06508e99f035c15724166))
+* **booking:** pick a day on a month calendar, then its times, in the visitor's chosen time zone ([a54b137](https://github.com/mini-app-polis/website-astro-software/commit/a54b13711a3a196ba3592d10a027d60650087d76))
+
 # [2.7.0](https://github.com/mini-app-polis/website-astro-software/compare/v2.6.2...v2.7.0) (2026-12-16)
 
 
