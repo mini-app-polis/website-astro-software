@@ -1,3 +1,10 @@
+## [2.8.1](https://github.com/mini-app-polis/website-astro-software/compare/v2.8.0...v2.8.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **deps:** bump the minor-and-patch group with 3 updates ([06e078b](https://github.com/mini-app-polis/website-astro-software/commit/06e078b1b9a4838fffa0c798a18dc93f139d5f14))
+
 # [2.8.0](https://github.com/mini-app-polis/website-astro-software/compare/v2.7.0...v2.8.0) (2026-12-17)
 
 
