@@ -23,14 +23,14 @@
   "homepage": "https://github.com/mini-app-polis/website-astro-software#readme",
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
-    "astro": "7.4.14",
-    "js-yaml": "^5.5.0",
+    "astro": "7.5.1",
+    "js-yaml": "^5.6.0",
     "tailwindcss": "^4.1.18"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
     "@types/js-yaml": "^4.0.9",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "playwright-core": "1.66.0",
     "typescript": "^6.0.3"
   }
