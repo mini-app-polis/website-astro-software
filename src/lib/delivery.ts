@@ -2,10 +2,11 @@
  * Delivery figures for Pipeline Health, from `GET /v1/pipeline/delivery`.
  *
  * The API computes them per public repository on the canonical pipeline,
- * from its runs on main in the window: deployment frequency (verified
- * releases per week), lead time for changes, change failure rate and time
- * to restore, plus each stage's runs, failures and median duration. This
- * module only shapes them for display; every export here is pure.
+ * from its runs on main in the window: four of DORA's delivery metrics
+ * (deployment frequency, change lead time, change fail rate and failed
+ * deployment recovery time, which the API calls time to restore), plus each
+ * stage's runs, failures and median duration. This module only shapes them
+ * for display; every export here is pure.
  */
 
 export interface StageSummary {
@@ -66,6 +67,18 @@ export function formatPerWeek(perWeek: number | null | undefined): string {
   if (perWeek == null || !Number.isFinite(perWeek)) return DASH;
   const rounded = Math.round(perWeek * 10) / 10;
   return `${rounded}/wk`;
+}
+
+/** What the recovery time is a median of, or why there is none. */
+export function recoveryHint(
+  repo: Pick<RepoDelivery, "deployments" | "verified_releases" | "restores">,
+): string {
+  if (repo.restores > 0) {
+    return `median of ${repo.restores} ${repo.restores === 1 ? "recovery" : "recoveries"}`;
+  }
+  return repo.deployments > repo.verified_releases
+    ? "not recovered yet"
+    : "no failed deployments";
 }
 
 /** Tailwind classes for a stage's latest conclusion. */

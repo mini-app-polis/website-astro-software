@@ -8,6 +8,7 @@ import {
   formatDuration,
   formatPerWeek,
   formatRate,
+  recoveryHint,
 } from "../../src/lib/delivery.ts";
 
 test("formatDuration shows the two largest units", () => {
@@ -31,6 +32,15 @@ test("formatRate and formatPerWeek", () => {
   assert.equal(formatRate(null), "—");
   assert.equal(formatPerWeek(2.333), "2.3/wk");
   assert.equal(formatPerWeek(0), "0/wk");
+});
+
+test("recoveryHint counts recoveries, or says why there are none", () => {
+  const hint = (deployments, verified_releases, restores) =>
+    recoveryHint({ deployments, verified_releases, restores });
+  assert.equal(hint(5, 4, 1), "median of 1 recovery");
+  assert.equal(hint(9, 6, 2), "median of 2 recoveries");
+  assert.equal(hint(5, 5, 0), "no failed deployments");
+  assert.equal(hint(5, 4, 0), "not recovered yet");
 });
 
 test("compareDelivery puts a failing main first, then sorts by name", () => {
