@@ -1,3 +1,13 @@
+# [2.9.0](https://github.com/mini-app-polis/website-astro-software/compare/v2.8.1...v2.9.0) (2026-12-22)
+
+### Bug Fixes
+
+* **deps:** patch vulnerable dependencies (domutils) ([dde2da9](https://github.com/mini-app-polis/website-astro-software/commit/dde2da99ffd93ee5ff37aa1154c9ab5aeadaf875))
+
+### Features
+
+* **pipeline:** name the DORA metrics and explain how to read them ([ed9a609](https://github.com/mini-app-polis/website-astro-software/commit/ed9a609ef2cd31866eedfd6f9d7158c25e1f18b2))
+
 ## [2.8.1](https://github.com/mini-app-polis/website-astro-software/compare/v2.8.0...v2.8.1) (2026-12-20)
 
 
