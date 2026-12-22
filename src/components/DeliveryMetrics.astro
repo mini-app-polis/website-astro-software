@@ -2,17 +2,61 @@
 // Delivery figures per repository on the canonical pipeline, from
 // GET /v1/pipeline/delivery. See lib/delivery.ts for what each figure is.
 const WINDOW_DAYS = 30;
+
+// What each figure measures, and how to read it for these repositories.
+const METRICS = [
+  {
+    name: "Deployment frequency",
+    measures: "Verified releases per week: runs on main that deployed and passed verify.",
+    reading:
+      "It follows where the work is. A quiet repository is not a slow one, so read it against that repository's own past.",
+  },
+  {
+    name: "Change lead time",
+    measures: "Median time from each commit to the verified release that shipped it.",
+    reading:
+      "The clock starts at the commit on dev. A long lead time beside short stage times means changes waited to be promoted, not that the pipeline is slow.",
+  },
+  {
+    name: "Change fail rate",
+    measures: "Share of deployments that did not pass verify.",
+    reading:
+      "Verify runs right after the deploy, so a problem found later is not counted and the true rate can be higher. With few deployments, one failure moves it a lot.",
+  },
+  {
+    name: "Failed deployment recovery time",
+    measures: "Median time from a deployment that did not verify to the next verified release.",
+    reading:
+      "Recovery is a fix or a re-run through the same pipeline, so the pipeline's own length is the least it can be. A run that fails before it deploys is not counted.",
+  },
+];
 ---
 
 <section class="space-y-5" data-delivery data-window-days={WINDOW_DAYS}>
   <div>
     <h2 class="font-display text-xl tracking-tight">Delivery</h2>
     <p class="mt-1 text-sm text-slate-400">
-      Runs on main over the last {WINDOW_DAYS} days, per repository on the canonical
-      pipeline. A deployment counts once its verify stage passes; time to restore runs
-      from a failed run on main to the next verified release.
+      Runs on main over the last {WINDOW_DAYS} days. Changes land on dev, are promoted
+      to main and deploy only through the pipeline. Each repository is a service of its
+      own, so the figures are for following one over time, not for ranking them.
     </p>
   </div>
+
+  <dl class="grid gap-3 sm:grid-cols-2" data-delivery-context>
+    {
+      METRICS.map((m) => (
+        <div class="rounded-2xl border border-white/10 bg-white/[0.02] p-4 text-sm">
+          <dt class="font-medium text-slate-100">{m.name}</dt>
+          <dd class="mt-1 text-slate-300">{m.measures}</dd>
+          <dd class="mt-2 text-slate-400">{m.reading}</dd>
+        </div>
+      ))
+    }
+  </dl>
+  <p class="text-sm text-slate-400">
+    DORA's fifth metric, deployment rework rate, is not shown: nothing here records which
+    releases were unplanned fixes for a production incident.
+  </p>
 
   <p
     class="hidden rounded-2xl border border-white/10 bg-white/[0.02] p-8 text-center text-sm text-slate-400"
@@ -29,6 +73,7 @@ const WINDOW_DAYS = 30;
       formatDuration,
       formatPerWeek,
       formatRate,
+      recoveryHint,
       type DeliveryPayload,
       type RepoDelivery,
     } from "../lib/delivery";
@@ -110,16 +155,16 @@ const WINDOW_DAYS = 30;
           formatPerWeek(repo.deployments_per_week),
           `${repo.verified_releases} verified of ${repo.deployments} deployed`,
         ) +
-        tile("Lead time for changes", formatDuration(repo.lead_time_secs), "median, commit to verified") +
+        tile("Change lead time", formatDuration(repo.lead_time_secs), "median, commit to verified") +
         tile(
-          "Change failure rate",
+          "Change fail rate",
           formatRate(repo.change_failure_rate),
           "deployments that did not verify",
         ) +
         tile(
-          "Time to restore",
+          "Failed deployment recovery",
           formatDuration(repo.time_to_restore_secs),
-          `median of ${repo.restores} ${repo.restores === 1 ? "restore" : "restores"}`,
+          recoveryHint(repo),
         ) +
         "</div>" +
         stagesTable(repo) +

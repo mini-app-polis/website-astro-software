@@ -3,7 +3,7 @@ import DeliveryMetrics from "../../../components/DeliveryMetrics.astro";
 import Page from "../../../layouts/Page.astro";
 
 const subtitleHtml =
-  'How often each repository on the canonical pipeline ships, how fast, and how often a release fails to verify. The findings are on <a href="/pipeline" class="text-accent hover:underline">Details</a>.';
+  '<a href="https://dora.dev/guides/dora-metrics/" rel="noopener" class="text-accent hover:underline">DORA metrics</a> for each repository on the canonical pipeline: how often it ships, how fast, how often a deployment fails and how long recovery takes. The findings are on <a href="/pipeline" class="text-accent hover:underline">Details</a>.';
 ---
 
 <Page title="Pipeline Delivery" subtitleHtml={subtitleHtml}>
