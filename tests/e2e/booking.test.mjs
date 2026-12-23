@@ -75,9 +75,13 @@ after(async () => {
 });
 
 /** The booking page with the API answering as `api` says; returns what was booked. */
-async function openPage(api) {
-  const context = await browser.newContext({ timezoneId: "America/Chicago" });
+async function openPage(api, { path = "/booking/", now } = {}) {
+  const context = await browser.newContext({
+    timezoneId: "America/Chicago",
+    permissions: ["clipboard-read", "clipboard-write"],
+  });
   const page = await context.newPage();
+  if (now) await page.clock.setFixedTime(now);
   const booked = [];
   await page.route("https://challenges.cloudflare.com/**", (route) =>
     route.fulfill({ contentType: "text/javascript", body: FAKE_TURNSTILE }),
@@ -96,7 +100,7 @@ async function openPage(api) {
     booked.push(JSON.parse(request.postData() ?? "{}"));
     return json(...api.book());
   });
-  await page.goto(`${SITE}/booking/`);
+  await page.goto(`${SITE}${path}`);
   return { page, booked };
 }
 
@@ -254,6 +258,87 @@ test("an API that cannot be reached says so", async () => {
   await page.getByRole("button", { name: "Book a Meeting" }).click();
   await page.getByText("Open times could not be loaded just now.").waitFor();
   assert.deepEqual(booked, []);
+  await page.close();
+});
+
+// The shareable availability page: no Turnstile, the next two weeks from a
+// fixed "now", so the slot on Jan 25 is out of reach.
+const NOW = new Date("2027-01-05T12:00:00Z");
+const WEEKS_SLOTS = [...SLOTS, { starts_at: "2027-01-25T16:00:00Z", ends_at: "2027-01-25T17:00:00Z" }];
+
+function openAvailability(api) {
+  return openPage(api, { path: "/booking/availability/", now: NOW });
+}
+
+test("the availability page lists the next two weeks by day, copies them as text and leads to booking", async () => {
+  const { page } = await openAvailability({
+    availability: () => [200, { data: { type: LENGTHS_TYPE, slots: [...LENGTHS_SLOTS, ...WEEKS_SLOTS.slice(2).map((s) => ({ ...s, lengths: [29] }))] } }],
+    book: () => [500, {}],
+  });
+  await page.getByText("Fri, Jan 8").waitFor();
+  await page.getByText("9:00 AM · 14, 29 or 44 min").waitFor();
+  await page.getByText("9:30 AM · 14 min").waitFor();
+  await page.getByText("Tue, Jan 12").waitFor();
+  assert.equal(await page.getByText("Jan 25").count(), 0);
+  assert.equal(await page.locator(".cf-turnstile").count(), 0);
+
+  await page.getByRole("button", { name: "Copy my availability" }).click();
+  await page.getByText("Copied.").waitFor();
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  assert.match(text, /^General meeting with Kaiano Levine/);
+  assert.match(text, /in America\/Chicago time:/);
+  assert.match(text, /Fri, Jan 8\n {2}9:00 AM \(14, 29 or 44 min\)\n {2}9:30 AM \(14 min\)/);
+  assert.match(text, /Tue, Jan 12\n {2}10:00 AM \(29 min\)/);
+  assert.doesNotMatch(text, /Jan 25/);
+  assert.match(text, /Book a time: http:\/\/localhost:4329\/booking\/$/);
+
+  await page.getByRole("link", { name: /Book a Meeting/ }).click();
+  await page.waitForURL(`${SITE}/booking/`);
+  await page.close();
+});
+
+test("a change of time zone shows and copies the times in it", async () => {
+  const { page } = await openAvailability({
+    availability: () => [200, { data: { type: TYPE, slots: WEEKS_SLOTS } }],
+    book: () => [500, {}],
+  });
+  await page.getByText("9:00 AM · 60 min").waitFor();
+  await page.locator("#availabilityZone").selectOption("America/New_York");
+  await page.getByText("10:00 AM · 60 min").waitFor();
+  assert.equal(await page.getByText("9:00 AM · 60 min").count(), 0);
+
+  await page.getByRole("button", { name: "Copy my availability" }).click();
+  await page.getByText("Copied.").waitFor();
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  assert.match(text, /in America\/New York time:/);
+  assert.match(text, /Fri, Jan 8\n {2}10:00 AM \(60 min\)/);
+  await page.close();
+});
+
+test("the availability page says so when nothing is open", async () => {
+  const { page } = await openAvailability({
+    availability: () => [200, { data: { type: TYPE, slots: [WEEKS_SLOTS[3]] } }],
+    book: () => [500, {}],
+  });
+  await page.getByText("No open times in the next two weeks.").waitFor();
+  assert.equal(await page.getByRole("button", { name: "Copy my availability" }).isVisible(), false);
+  await page.close();
+});
+
+test("the availability page says so when the times cannot be loaded", async () => {
+  const { page } = await openAvailability({
+    availability: () => [502, { error: { code: "booking_unavailable", message: "x" } }],
+    book: () => [500, {}],
+  });
+  await page.getByText("Open times could not be loaded just now.").waitFor();
+  assert.equal(await page.getByRole("button", { name: "Copy my availability" }).isVisible(), false);
+  await page.close();
+});
+
+test("the booking page links to the availability page", async () => {
+  const { page } = await openPage({ availability: () => [500, {}], book: () => [500, {}] });
+  await page.getByRole("link", { name: "View my availability" }).click();
+  await page.waitForURL(`${SITE}/booking/availability/`);
   await page.close();
 });
 

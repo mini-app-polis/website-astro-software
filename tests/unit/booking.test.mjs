@@ -5,6 +5,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  availabilityList,
+  availabilityText,
   book,
   bookingBody,
   bookingError,
@@ -196,4 +198,57 @@ test("the request carries the length only when one was chosen", () => {
   assert.equal(bookingBody({ ...base, minutes: 14 }).minutes, 14);
   assert.equal("minutes" in bookingBody(base), false);
   assert.match(bookingError(422, "invalid_length"), /length is not offered/);
+});
+
+const NOW = new Date("2027-01-05T12:00:00Z");
+const WEEKS = {
+  type: LENGTHS.type,
+  slots: [
+    { starts_at: "2027-01-04T15:00:00Z", ends_at: "2027-01-04T15:29:00Z", lengths: [29] },
+    { starts_at: "2027-01-08T15:00:00Z", ends_at: "2027-01-08T15:29:00Z", lengths: [29, 14, 44] },
+    { starts_at: "2027-01-08T15:30:00Z", ends_at: "2027-01-08T15:44:00Z", lengths: [14] },
+    { starts_at: "2027-01-12T16:00:00Z", ends_at: "2027-01-12T16:29:00Z", lengths: [29] },
+    { starts_at: "2027-01-19T11:00:00Z", ends_at: "2027-01-19T11:29:00Z", lengths: [29] },
+    { starts_at: "2027-01-25T16:00:00Z", ends_at: "2027-01-25T16:29:00Z", lengths: [29] },
+  ],
+};
+
+test("the availability list holds the next two weeks by day, with the lengths open", () => {
+  const days = availabilityList(WEEKS, "America/Chicago", NOW);
+  assert.deepEqual(
+    days.map((d) => [d.label, d.times.map((t) => `${t.label} ${t.lengths}`)]),
+    [
+      ["Fri, Jan 8", ["9:00 AM 14, 29 or 44 min", "9:30 AM 14 min"]],
+      ["Tue, Jan 12", ["10:00 AM 29 min"]],
+      ["Tue, Jan 19", ["5:00 AM 29 min"]],
+    ],
+  );
+  assert.deepEqual(availabilityList({ type: TYPE, slots: [] }, "UTC", NOW), []);
+  // A type with one length shows it.
+  const plain = { type: TYPE, slots: [{ starts_at: "2027-01-08T15:00:00Z", ends_at: "x" }] };
+  assert.equal(availabilityList(plain, "UTC", NOW)[0].times[0].lengths, "60 min");
+});
+
+test("the copied text names the zone, lists the times and ends with the booking link", () => {
+  const text = availabilityText(WEEKS, "America/New_York", NOW, "https://x.test/booking/");
+  assert.equal(
+    text,
+    [
+      "General meeting with Kaiano Levine (14, 29, 44 or 59 minutes)",
+      "Open times for the next 2 weeks, in America/New York time:",
+      "",
+      "Fri, Jan 8",
+      "  10:00 AM (14, 29 or 44 min)",
+      "  10:30 AM (14 min)",
+      "",
+      "Tue, Jan 12",
+      "  11:00 AM (29 min)",
+      "",
+      "Tue, Jan 19",
+      "  6:00 AM (29 min)",
+      "",
+      "Book a time: https://x.test/booking/",
+    ].join("\n"),
+  );
+  assert.equal(availabilityText(WEEKS, "UTC", NOW).includes("Book a time"), false);
 });
