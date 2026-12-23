@@ -1,3 +1,9 @@
+# [2.11.0](https://github.com/mini-app-polis/website-astro-software/compare/v2.10.1...v2.11.0) (2026-12-23)
+
+### Features
+
+* **booking:** show availability in a pop-up with start and end times ([fb1c414](https://github.com/mini-app-polis/website-astro-software/commit/fb1c41407d14cff45511fab5de4ed977ed8db1b9))
+
 ## [2.10.1](https://github.com/mini-app-polis/website-astro-software/compare/v2.10.0...v2.10.1) (2026-12-23)
 
 ### Bug Fixes
