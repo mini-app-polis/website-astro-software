@@ -1,3 +1,9 @@
+## [2.10.1](https://github.com/mini-app-polis/website-astro-software/compare/v2.10.0...v2.10.1) (2026-12-23)
+
+### Bug Fixes
+
+* **review:** address the review's findings on [#95](https://github.com/mini-app-polis/website-astro-software/issues/95) ([a79a397](https://github.com/mini-app-polis/website-astro-software/commit/a79a397af8b7fb98b41ba47626d62b046d1c31f8))
+
 # [2.10.0](https://github.com/mini-app-polis/website-astro-software/compare/v2.9.0...v2.10.0) (2026-12-23)
 
 ### Features
