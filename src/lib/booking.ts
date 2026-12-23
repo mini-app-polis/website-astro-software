@@ -1,7 +1,7 @@
 // Booking a meeting through the API (GET /v1/booking/types/{id}/availability,
 // POST .../bookings): the open times of one booking type, grouped by day in the
-// visitor's chosen time zone and laid out as a month calendar, and booking one. YouCanBookMe is the engine underneath; the visitor never
-// leaves the site.
+// visitor's chosen time zone and laid out as a month calendar, and booking one.
+// YouCanBookMe is the engine underneath; the visitor never leaves the site.
 //
 // A copy of the WCS site's booking library, trimmed to what a free booking
 // type needs: no price options, payment or address. The two copies are kept

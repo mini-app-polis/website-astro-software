@@ -1,9 +1,9 @@
 // The booking page end to end, in a real browser: the Turnstile gate, the
-// meeting's open times picked day first in the visitor's time zone, the form and the booking, a time taken meanwhile and
-// an API that fails. The built site is served by `astro preview`; the API
-// and Turnstile are stubbed in the browser, so nothing is booked and no
-// challenge is solved. Run with `npm run test:e2e`, which builds the site
-// against the stub API first.
+// meeting's open times picked day first in the visitor's time zone, the form
+// and the booking, a time taken meanwhile and an API that fails. The built
+// site is served by `astro preview`; the API and Turnstile are stubbed in the
+// browser, so nothing is booked and no challenge is solved. Run with
+// `npm run test:e2e`, which builds the site against the stub API first.
 //
 // The browser is Chrome: CHROME_PATH if set, else the installed Chrome. It
 // runs in Chicago's time zone, so the visitor's own zone is known.
