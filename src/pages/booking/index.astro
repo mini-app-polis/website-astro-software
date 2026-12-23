@@ -16,17 +16,6 @@ const typeId = "general-meeting";
       verification to continue.
     </p>
 
-    <div class="flex flex-wrap items-center gap-3">
-      <p class="text-sm text-slate-400">Just want to see when I am free?</p>
-      <button
-        id="openAvailability"
-        type="button"
-        class="rounded-full border border-white/15 px-6 py-2.5 font-mono text-sm text-slate-200 transition-colors hover:border-accent hover:text-accent"
-      >
-        View my availability
-      </button>
-    </div>
-
     <div class="rounded-2xl border border-white/10 bg-white/[0.02] p-6 shadow-soft">
       <div
         class="cf-turnstile"
@@ -35,18 +24,24 @@ const typeId = "general-meeting";
         data-action="booking_view"
       />
 
-      <div id="bookingContent" class="hidden space-y-4">
-        <p class="text-sm text-slate-400">
-          Verification complete. Pick a time that works for you.
-        </p>
+      <div class="mt-4 flex flex-wrap items-center gap-3">
         <button
-          id="openBooking"
+          id="openAvailability"
           type="button"
-          class="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 font-mono text-sm font-semibold text-black transition-opacity hover:opacity-90"
+          class="rounded-full border border-white/15 px-6 py-3 font-mono text-sm text-slate-200 transition-colors hover:border-accent hover:text-accent"
         >
-          Book a Meeting
-          <span aria-hidden="true">→</span>
+          View my availability
         </button>
+        <div id="bookingContent" class="hidden">
+          <button
+            id="openBooking"
+            type="button"
+            class="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 font-mono text-sm font-semibold text-black transition-opacity hover:opacity-90"
+          >
+            Book a Meeting
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
       </div>
     </div>
   </section>
@@ -87,10 +82,10 @@ const typeId = "general-meeting";
         <p id="bookingTitle" class="text-sm font-medium text-slate-100"></p>
         <p id="bookingMeta" class="text-xs text-slate-400"></p>
         <label class="mt-3 flex items-center gap-2 text-xs text-slate-400">
-          Time zone
+          <span class="shrink-0">Time zone</span>
           <select
             id="bookingZone"
-            class="max-w-[14rem] rounded-lg border border-white/10 bg-slate-950 px-2 py-1 text-xs text-slate-200 focus:border-white/25 focus:outline-none"
+            class="min-w-0 max-w-[18rem] rounded-lg border border-white/10 bg-slate-950 px-2 py-1 text-xs text-slate-200 focus:border-white/25 focus:outline-none"
           ></select>
         </label>
       </div>
@@ -154,6 +149,16 @@ const typeId = "general-meeting";
 
   <AvailabilityDialog apiBase={apiBase} typeId={typeId} />
 
+  <!--
+    Defined inline, ahead of Turnstile: it looks the callback up when it loads,
+    which can be before this page's module has run, and then never calls it.
+  -->
+  <script is:inline>
+    window.onTurnstileVerified = () => {
+      document.getElementById("bookingContent")?.classList.remove("hidden");
+    };
+  </script>
+
   <script
     src="https://challenges.cloudflare.com/turnstile/v0/api.js"
     async
@@ -171,27 +176,18 @@ const typeId = "general-meeting";
       lengthsText,
       monthOf,
       openLengths,
-      timeZoneChoices,
       timeZoneLabel,
       visitorTimeZone,
       whenText,
       type Availability,
     } from "../../lib/booking";
-    import { el, monthCalendar } from "../../lib/month-calendar";
+    import { el, fillTimeZones, monthCalendar } from "../../lib/month-calendar";
 
     type Turnstile = {
       render: (el: HTMLElement, opts: Record<string, unknown>) => string;
       remove: (id: string) => void;
       reset: (id: string) => void;
     };
-
-    function onTurnstileVerified(_token: string) {
-      const content = document.getElementById("bookingContent");
-      if (!content) return;
-      content.classList.remove("hidden");
-    }
-
-    window.onTurnstileVerified = onTurnstileVerified;
 
     const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
     const dialog = $<HTMLDialogElement>("bookingDialog");
@@ -255,17 +251,6 @@ const typeId = "general-meeting";
       if (widgetId && api) api.remove(widgetId);
       widgetId = null;
       token = "";
-    }
-
-    function renderZones() {
-      if (!availability) return;
-      zoneEl.replaceChildren();
-      for (const z of timeZoneChoices(timeZone(), availability.type.time_zone)) {
-        const option = el("option", "", timeZoneLabel(z));
-        option.value = z;
-        zoneEl.append(option);
-      }
-      zoneEl.value = timeZone();
     }
 
     function renderTimes() {
@@ -377,7 +362,7 @@ const typeId = "general-meeting";
       $("bookingTitle").textContent = availability.type.title;
       $("bookingMeta").textContent = `${lengthsText(availability.type)} with ${availability.type.person}`;
       show(summary, true);
-      renderZones();
+      fillTimeZones(zoneEl, timeZone());
       renderTimes();
     }
 

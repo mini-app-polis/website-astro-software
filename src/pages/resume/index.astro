@@ -39,19 +39,19 @@ const resumeHref = apiBase ? `${apiBase.replace(/\/$/, "")}/v1/resume` : "#";
     </div>
   </section>
 
+  <!--
+    Defined inline, ahead of Turnstile: it looks the callback up when it loads,
+    which can be before this page's module has run, and then never calls it.
+  -->
+  <script is:inline>
+    window.onTurnstileVerified = () => {
+      document.getElementById("resumeContent")?.classList.remove("hidden");
+    };
+  </script>
+
   <script
     src="https://challenges.cloudflare.com/turnstile/v0/api.js"
     async
     defer
   ></script>
-
-  <script>
-    function onTurnstileVerified(_token: string) {
-      const content = document.getElementById("resumeContent");
-      if (!content) return;
-      content.classList.remove("hidden");
-    }
-
-    window.onTurnstileVerified = onTurnstileVerified;
-  </script>
 </Page>

@@ -36,10 +36,10 @@ const { apiBase, typeId } = Astro.props;
 
   <div id="availabilityContent" class="hidden space-y-5">
     <label class="flex items-center gap-2 text-xs text-slate-400">
-      Time zone
+      <span class="shrink-0">Time zone</span>
       <select
         id="availabilityZone"
-        class="max-w-[14rem] rounded-lg border border-white/10 bg-slate-950 px-2 py-1 text-xs text-slate-200 focus:border-white/25 focus:outline-none"
+        class="min-w-0 max-w-[18rem] rounded-lg border border-white/10 bg-slate-950 px-2 py-1 text-xs text-slate-200 focus:border-white/25 focus:outline-none"
       ></select>
     </label>
 
@@ -63,12 +63,10 @@ const { apiBase, typeId } = Astro.props;
     availabilityText,
     fetchAvailability,
     openDays,
-    timeZoneChoices,
-    timeZoneLabel,
     visitorTimeZone,
     type Availability,
   } from "../lib/booking";
-  import { el } from "../lib/month-calendar";
+  import { el, fillTimeZones } from "../lib/month-calendar";
 
   const HASH = "#availability";
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -113,15 +111,13 @@ const { apiBase, typeId } = Astro.props;
       return;
     }
     now = new Date();
-    const { type } = availability;
-    const own = visitorTimeZone(type.time_zone);
+    const own = visitorTimeZone(availability.type.time_zone);
     if (openDays(availability, own, now).length === 0) {
       statusEl.textContent = "No open times in the next two weeks. Check back soon, or use the contact page.";
       return;
     }
     statusEl.textContent = "";
-    zoneEl.replaceChildren(...timeZoneChoices(own, type.time_zone).map((z) => new Option(timeZoneLabel(z), z)));
-    zoneEl.value = own;
+    fillTimeZones(zoneEl, own);
     content.classList.remove("hidden");
     render();
   }

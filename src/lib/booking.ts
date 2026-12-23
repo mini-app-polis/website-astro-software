@@ -95,20 +95,79 @@ export function visitorTimeZone(fallback: string): string {
   }
 }
 
-/** The time zones a visitor can pick from, in order, always including ``wanted``. */
-export function timeZoneChoices(...wanted: string[]): string[] {
-  let all: string[] = [];
+/** The zones offered first, west to east. */
+const COMMON_ZONES = [
+  "Pacific/Honolulu",
+  "America/Anchorage",
+  "America/Los_Angeles",
+  "America/Denver",
+  "America/Phoenix",
+  "America/Chicago",
+  "America/New_York",
+  "America/Halifax",
+  "America/Sao_Paulo",
+  "Europe/London",
+  "Europe/Paris",
+  "Europe/Athens",
+  "Asia/Dubai",
+  "Asia/Kolkata",
+  "Asia/Singapore",
+  "Asia/Tokyo",
+  "Australia/Sydney",
+  "Pacific/Auckland",
+];
+
+/** A time zone as the visitor reads it: "Central Time". */
+export function timeZoneLabel(timeZone: string, locale = "en-US"): string {
   try {
-    all = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
+    const name = new Intl.DateTimeFormat(locale, { timeZone, timeZoneName: "longGeneric" })
+      .formatToParts(new Date())
+      .find((part) => part.type === "timeZoneName")?.value;
+    // A zone without a name of its own reads as its offset, except UTC.
+    if (name) return timeZone === "UTC" ? "UTC" : name;
   } catch {
-    all = [];
+    // An unknown zone, or a browser without these names: the id will do.
   }
-  return [...new Set([...all, ...wanted])].sort();
+  return timeZone.replaceAll("_", " ");
 }
 
-/** A time zone as the visitor reads it: "America/New York". */
-export function timeZoneLabel(timeZone: string): string {
-  return timeZone.replaceAll("_", " ");
+/** One time zone to pick: its id, and "Central Time (Chicago)". */
+export interface ZoneOption {
+  value: string;
+  label: string;
+}
+
+/** The time zones a visitor can pick from: ``own`` and the common ones, then
+ * the rest by city. */
+export function timeZoneChoices(own: string): { common: ZoneOption[]; others: ZoneOption[] } {
+  let all: string[] = [];
+  try {
+    all = Intl.supportedValuesOf("timeZone");
+  } catch {
+    // An older browser: the common ones only.
+  }
+  const city = (zone: string) => zone.slice(zone.lastIndexOf("/") + 1).replaceAll("_", " ");
+  const option = (value: string): ZoneOption => {
+    const name = timeZoneLabel(value);
+    return { value, label: value.includes("/") ? `${name} (${city(value)})` : name };
+  };
+  const first = [...new Set([own, ...COMMON_ZONES])];
+  // Browsers may list a zone under its older id (Asia/Calcutta).
+  const canonical = (zone: string) => {
+    try {
+      return new Intl.DateTimeFormat("en-US", { timeZone: zone }).resolvedOptions().timeZone;
+    } catch {
+      return zone;
+    }
+  };
+  const taken = new Set([...first, ...first.map(canonical)]);
+  return {
+    common: first.map(option),
+    others: all
+      .filter((zone) => !taken.has(zone))
+      .sort((a, b) => city(a).localeCompare(city(b)))
+      .map((zone) => ({ value: zone, label: `${city(zone)} (${timeZoneLabel(zone)})` })),
+  };
 }
 
 /** The month ("2027-01") a day key ("2027-01-08") falls in. */
@@ -239,7 +298,7 @@ export function availabilityText(
   locale = "en-US",
 ): string {
   return [
-    `${availability.type.person}'s availability for the next ${AVAILABILITY_DAYS / 7} weeks, in ${timeZoneLabel(timeZone)} time:`,
+    `${availability.type.person}'s availability for the next ${AVAILABILITY_DAYS / 7} weeks, in ${timeZoneLabel(timeZone)}:`,
     "",
     ...openDays(availability, timeZone, now, locale).map((day) => `${day.label}: ${day.ranges.join(", ")}`),
     "",

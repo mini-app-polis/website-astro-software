@@ -31,7 +31,8 @@ const SLOTS = [
 ];
 
 // Stands in for Turnstile: the page's gate passes at once, and a widget the
-// form renders hands over a token.
+// form renders hands over a token. Like the real one, it looks the gate's
+// callback up once, as soon as the page is parsed.
 const FAKE_TURNSTILE = `
   window.turnstile = {
     render(el, opts) { setTimeout(() => opts.callback("e2e-token"), 0); return "w1"; },
@@ -40,12 +41,12 @@ const FAKE_TURNSTILE = `
   };
   const pass = () => {
     for (const el of document.querySelectorAll("[data-callback]")) {
-      const fn = window[el.dataset.callback];
-      if (typeof fn !== "function") return setTimeout(pass, 50);
-      fn("gate-token");
+      window[el.dataset.callback]?.("gate-token");
     }
   };
-  pass();
+  if (document.readyState === "loading") {
+    document.addEventListener("readystatechange", pass, { once: true });
+  } else pass();
 `;
 
 let server;
@@ -75,7 +76,7 @@ after(async () => {
 });
 
 /** The booking page with the API answering as `api` says; returns what was booked. */
-async function openPage(api, { path = "/booking/", now } = {}) {
+async function openPage(api, { path = "/booking/", now, slowScripts = false } = {}) {
   const context = await browser.newContext({
     timezoneId: "America/Chicago",
     permissions: ["clipboard-read", "clipboard-write"],
@@ -86,6 +87,12 @@ async function openPage(api, { path = "/booking/", now } = {}) {
   await page.route("https://challenges.cloudflare.com/**", (route) =>
     route.fulfill({ contentType: "text/javascript", body: FAKE_TURNSTILE }),
   );
+  if (slowScripts) {
+    await page.route("**/_astro/*.js", async (route) => {
+      await new Promise((r) => setTimeout(r, 500));
+      await route.continue();
+    });
+  }
   await page.route(`${API}/**`, async (route) => {
     const request = route.request();
     const json = (status, body) =>
@@ -135,6 +142,20 @@ test("the times are shown and a time is booked", async () => {
   await page.close();
 });
 
+test("the gate opens even when Turnstile is ready before the page's own script", async () => {
+  for (const [path, button] of [
+    ["/booking/", "#openBooking"],
+    ["/resume/", "#resumeContent"],
+  ]) {
+    const { page } = await openPage(
+      { availability: () => [500, {}], book: () => [500, {}] },
+      { path, slowScripts: true },
+    );
+    await page.locator(button).waitFor({ timeout: 5_000 });
+    await page.close();
+  }
+});
+
 test("the first open day is chosen, and another day shows its own times", async () => {
   const { page } = await openPage({
     availability: () => [200, { data: { type: TYPE, slots: SLOTS } }],
@@ -161,7 +182,7 @@ test("another time zone shows the times in it and books the same moment", async 
   await page.getByRole("button", { name: "Book a Meeting" }).click();
   await page.locator("#bookingZone").selectOption("America/New_York");
   await page.getByRole("button", { name: "10:00 AM" }).click();
-  await page.getByText("Fri, Jan 8 at 10:00 AM (America/New York)").waitFor();
+  await page.getByText("Fri, Jan 8 at 10:00 AM (Eastern Time)").waitFor();
   await page.getByPlaceholder("Your name").fill("Ann Example");
   await page.getByPlaceholder("Your email").fill("ann@example.com");
   await page.getByRole("button", { name: "Book →" }).click();
@@ -290,7 +311,7 @@ test("the availability pop-up lists each day's start and end times and copies th
   assert.equal(await dialog.getByText(/General meeting|minutes/).count(), 0);
 
   const text = await copied(page, dialog);
-  assert.match(text, /in America\/Chicago time:/);
+  assert.match(text, /in Central Time:/);
   assert.match(text, /Fri, Jan 8: 9:00 AM – 9:45 AM\nTue, Jan 12: 10:00 AM – 10:30 AM\n/);
   assert.doesNotMatch(text, /Jan 25|General meeting|minutes/);
   assert.match(text, /Book a time: http:\/\/localhost:4329\/booking\/$/);
@@ -300,7 +321,9 @@ test("the availability pop-up lists each day's start and end times and copies th
 test("a change of time zone shows and copies the availability in it", async () => {
   const { page, dialog } = await openAvailability(SLOTS);
   await dialog.getByText("9:00 AM – 10:00 AM").waitFor();
-  await dialog.getByLabel("Time zone").selectOption("America/New_York");
+  const zones = dialog.getByLabel("Time zone");
+  assert.equal(await zones.locator("option:checked").textContent(), "Central Time (Chicago)");
+  await zones.selectOption({ label: "Eastern Time (New York)" });
   await dialog.getByText("10:00 AM – 11:00 AM").waitFor();
   assert.equal(await dialog.getByText("9:00 AM – 10:00 AM").count(), 0);
   assert.match(await copied(page, dialog), /Fri, Jan 8: 10:00 AM – 11:00 AM, 12:00 PM – 1:00 PM/);
