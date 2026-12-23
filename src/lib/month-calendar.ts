@@ -10,6 +10,7 @@ const NAV =
   "rounded-full px-2 font-mono text-sm text-slate-400 transition-colors hover:text-accent disabled:opacity-30 disabled:hover:text-slate-400";
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
+/** Make a ``tag`` element with the given classes and text. */
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = "") {
   const node = document.createElement(tag);
   node.className = className;
