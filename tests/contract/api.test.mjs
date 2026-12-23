@@ -5,9 +5,11 @@
 // it here; when it stops, remove it. See harness.mjs for the guard and why
 // this suite is read-only.
 
-import { test } from "node:test";
+import { before, test } from "node:test";
 import assert from "node:assert/strict";
-import { call, expectData, expectError, expectRows, expectShape, notProvisioned } from "./harness.mjs";
+import { call, expectData, expectError, expectRows, expectShape, notProvisioned, waitUntilReady } from "./harness.mjs";
+
+before(() => waitUntilReady());
 
 // EvaluationSummary, RecentFindings and the pipeline page read these. The
 // pipeline page also tolerates `repository`, `created_at`, `message`, `text`
