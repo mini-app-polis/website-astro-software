@@ -1,6 +1,6 @@
 {
   "name": "website-astro-software",
-  "version": "2.12.0",
+  "version": "2.13.0",
   "description": "Technical portfolio powered by live engineering data.",
   "scripts": {
     "dev": "astro dev",

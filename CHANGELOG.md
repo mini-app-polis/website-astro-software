@@ -1,3 +1,13 @@
+# [2.13.0](https://github.com/mini-app-polis/website-astro-software/compare/v2.12.0...v2.13.0) (2026-12-23)
+
+### Bug Fixes
+
+* **booking:** always show the booking and resume buttons once the check passes ([a971144](https://github.com/mini-app-polis/website-astro-software/commit/a971144053bcfff275b00270b9a7c5e44a5493c9))
+
+### Features
+
+* **booking:** friendlier time zone picker and availability beside the booking button ([95b1bdc](https://github.com/mini-app-polis/website-astro-software/commit/95b1bdc567305e35ef7a9886416f2babfc65d627))
+
 # [2.12.0](https://github.com/mini-app-polis/website-astro-software/compare/v2.11.0...v2.12.0) (2026-12-23)
 
 ### Bug Fixes
