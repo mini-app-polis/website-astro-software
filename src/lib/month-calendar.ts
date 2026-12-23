@@ -1,7 +1,8 @@
-// The booking pop-up's month calendar: the open days as buttons, the chosen
-// one marked, and the months that have any to step through.
+// What the booking and availability pop-ups draw: the time zones to pick from,
+// and booking's month calendar, with the open days as buttons, the chosen one
+// marked, and the months that have any to step through.
 
-import { monthLabel, monthOf, monthWeeks, shiftMonth } from "./booking";
+import { monthLabel, monthOf, monthWeeks, shiftMonth, timeZoneChoices, type ZoneOption } from "./booking";
 
 const DAY =
   "rounded-lg border border-white/15 py-2 font-mono text-xs text-slate-100 transition-colors hover:border-accent hover:text-accent";
@@ -16,6 +17,20 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = ""
   node.className = className;
   node.textContent = text;
   return node;
+}
+
+/** Fill ``select`` with the time zones, ``chosen`` first and selected. */
+export function fillTimeZones(select: HTMLSelectElement, chosen: string): void {
+  const group = (label: string, zones: ZoneOption[]) => {
+    const node = document.createElement("optgroup");
+    node.label = label;
+    node.append(...zones.map((z) => new Option(z.label, z.value)));
+    return node;
+  };
+  const { common, others } = timeZoneChoices(chosen);
+  select.replaceChildren(group("Common", common));
+  if (others.length) select.append(group("All others, by city", others));
+  select.value = chosen;
 }
 
 /** The calendar of ``month``. ``days`` are the open days, in order, at least one. */

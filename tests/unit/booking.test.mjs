@@ -139,14 +139,23 @@ test("months step across years and read as words", () => {
   assert.equal(monthLabel("2027-01"), "January 2027");
 });
 
-test("the visitor picks from every time zone, their own and the person's included", () => {
-  const zones = timeZoneChoices("America/Chicago", "Etc/Unknown-Zone");
-  assert.ok(zones.includes("America/Chicago"));
-  assert.ok(zones.includes("Etc/Unknown-Zone"));
-  assert.ok(zones.includes("Europe/London"));
-  assert.deepEqual(zones, [...zones].sort());
-  assert.equal(new Set(zones).size, zones.length);
-  assert.equal(timeZoneLabel("America/New_York"), "America/New York");
+test("the visitor picks from their own time zone, the common ones, then the rest by city", () => {
+  const { common, others } = timeZoneChoices("America/Detroit");
+  assert.deepEqual(common[0], { value: "America/Detroit", label: "Eastern Time (Detroit)" });
+  assert.ok(common.some((z) => z.label === "Central Time (Chicago)"));
+  assert.ok(others.some((z) => z.value === "Africa/Nairobi" && z.label === "Nairobi (East Africa Time)"));
+  const values = [...common, ...others].map((z) => z.value);
+  assert.equal(new Set(values).size, values.length);
+  // One zone under two ids is offered once.
+  assert.equal(values.includes("Asia/Calcutta"), false);
+  assert.equal(timeZoneChoices("America/Chicago").common.filter((z) => z.value === "America/Chicago").length, 1);
+});
+
+test("a time zone reads as its name, or its id when it has none", () => {
+  assert.equal(timeZoneLabel("America/New_York"), "Eastern Time");
+  assert.equal(timeZoneLabel("America/Phoenix"), "Mountain Standard Time");
+  assert.equal(timeZoneLabel("UTC"), "UTC");
+  assert.equal(timeZoneLabel("Etc/Unknown_Zone"), "Etc/Unknown Zone");
 });
 
 test("the visitor's own time zone is the browser's", () => {
@@ -250,7 +259,7 @@ test("the copied text names the zone, lists the open times and ends with the boo
   assert.equal(
     availabilityText(WEEKS, "America/New_York", NOW, "https://x.test/booking/"),
     [
-      "Kaiano Levine's availability for the next 2 weeks, in America/New York time:",
+      "Kaiano Levine's availability for the next 2 weeks, in Eastern Time:",
       "",
       "Fri, Jan 8: 10:00 AM – 10:45 AM",
       "Tue, Jan 12: 11:00 AM – 11:30 AM",
