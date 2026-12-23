@@ -15,6 +15,8 @@ export default defineConfig({
   // Dropping it also removes @astrojs/cloudflare, whose /_image SSRF
   // was one of the advisories this upgrade set out to clear.
   output: "static",
+  // The link to share: the booking page with the availability pop-up open.
+  redirects: { "/booking/availability": "/booking/#availability" },
   integrations: [requireEnv(["PUBLIC_API_URL", "PUBLIC_TURNSTILE_SITE_KEY"])],
   vite: { plugins: [tailwindcss()] },
 });

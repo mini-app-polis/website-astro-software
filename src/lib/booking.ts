@@ -173,83 +173,76 @@ export function lengthsText(type: BookingType): string {
   return `${all.slice(0, -1).join(", ")} or ${all[all.length - 1]} minutes`;
 }
 
-/** How many days ahead the shareable availability reaches. */
+/** How many days ahead the shared availability reaches. */
 export const AVAILABILITY_DAYS = 14;
 
-/** The slots starting from ``now`` and within the next ``days`` days. */
-export function upcomingSlots(slots: Slot[], now: Date, days = AVAILABILITY_DAYS): Slot[] {
-  const from = now.getTime();
-  const until = from + days * 24 * 60 * 60 * 1000;
-  return slots.filter((s) => {
-    const at = new Date(s.starts_at).getTime();
-    return at >= from && at < until;
-  });
-}
+const MINUTE = 60_000;
 
-/** The minutes a meeting can last at one time, as the visitor reads them: "29 min",
- * or "14, 29 or 44 min" when several are open. */
-export function slotLengthsText(availability: Availability, slot: Slot): string {
-  const open = openLengths(availability, slot.starts_at);
-  const all = open.length ? open : [availability.type.duration_minutes];
-  if (all.length < 2) return `${all[0]} min`;
-  return `${all.slice(0, -1).join(", ")} or ${all[all.length - 1]} min`;
-}
-
-/** One open time of the shareable list: its start and the lengths it can last. */
-export interface ListedTime {
-  starts_at: string;
-  label: string;
-  lengths: string;
-}
-
-/** One day of the shareable list; days without open times are left out. */
-export interface ListedDay {
+/** One day of the shared availability: the stretches of time open on it, as
+ * the visitor reads them ("11:00 AM – 7:00 PM"). */
+export interface OpenDay {
   key: string;
   label: string;
-  times: ListedTime[];
+  ranges: string[];
 }
 
-/** The open times of the next two weeks from ``now``, by day, in ``timeZone``. */
-export function availabilityList(
-  availability: Availability,
-  timeZone: string,
-  now: Date,
-  locale = "en-US",
-): ListedDay[] {
-  const slots = upcomingSlots(availability.slots, now);
-  const byStart = new Map(slots.map((s) => [s.starts_at, s]));
-  return groupByDay(slots, timeZone, locale).map((day) => ({
-    key: day.key,
-    label: day.label,
-    times: day.slots.map((s) => ({
-      starts_at: s.starts_at,
-      label: s.label,
-      lengths: slotLengthsText(availability, byStart.get(s.starts_at) as Slot),
-    })),
-  }));
+/** The stretches of time open from today through ``AVAILABILITY_DAYS`` days on,
+ * by the day they start on in ``timeZone``; days without any are left out.
+ *
+ * Booking times that overlap or follow on from each other make one stretch,
+ * ending when the longest meeting in it would. Meetings may stop a minute
+ * short of the hour (29 minutes, 59 minutes), so ends round up to five. */
+export function openDays(availability: Availability, timeZone: string, now: Date, locale = "en-US"): OpenDay[] {
+  const stretches: { from: number; to: number }[] = [];
+  const ordered = availability.slots
+    .map((slot) => {
+      const from = new Date(slot.starts_at).getTime();
+      const longest = Math.max(...(slot.lengths?.length ? slot.lengths : [availability.type.duration_minutes]));
+      const step = 5 * MINUTE;
+      return { from, to: Math.ceil((from + longest * MINUTE) / step) * step };
+    })
+    .filter((s) => s.from >= now.getTime())
+    .sort((a, b) => a.from - b.from);
+  for (const s of ordered) {
+    const last = stretches[stretches.length - 1];
+    if (last && s.from <= last.to) last.to = Math.max(last.to, s.to);
+    else stretches.push(s);
+  }
+
+  const time = new Intl.DateTimeFormat(locale, { timeZone, hour: "numeric", minute: "2-digit" });
+  const iso = (at: number) => new Date(at).toISOString();
+  const dayOf = (at: number) => groupByDay([{ starts_at: iso(at), ends_at: iso(at) }], timeZone, locale)[0];
+  // Whole days, so the last one is not cut off at the present time of day.
+  const lastKey = dayOf(now.getTime() + AVAILABILITY_DAYS * 24 * 60 * MINUTE).key;
+  const days = new Map<string, OpenDay>();
+  for (const { from, to } of stretches) {
+    const { key, label } = dayOf(from);
+    if (key > lastKey) break;
+    const day = days.get(key) ?? { key, label, ranges: [] };
+    day.ranges.push(`${time.format(from)} – ${time.format(to)}`);
+    days.set(key, day);
+  }
+  return [...days.values()];
 }
 
-/** The same list as plain text for an email, naming the time zone and ending
- * with ``bookUrl`` when given. */
+/** The same days as plain text for an email, naming the time zone and ending
+ * with ``bookUrl``. */
 export function availabilityText(
   availability: Availability,
   timeZone: string,
   now: Date,
-  bookUrl?: string,
+  bookUrl: string,
   locale = "en-US",
 ): string {
-  const days = availabilityList(availability, timeZone, now, locale);
   const { type } = availability;
-  const lines = [
+  return [
     `${type.title} with ${type.person} (${lengthsText(type)})`,
     `Open times for the next ${AVAILABILITY_DAYS / 7} weeks, in ${timeZoneLabel(timeZone)} time:`,
-  ];
-  for (const day of days) {
-    lines.push("", `${day.label}`);
-    for (const t of day.times) lines.push(`  ${t.label} (${t.lengths})`);
-  }
-  if (bookUrl) lines.push("", `Book a time: ${bookUrl}`);
-  return lines.join("\n");
+    "",
+    ...openDays(availability, timeZone, now, locale).map((day) => `${day.label}: ${day.ranges.join(", ")}`),
+    "",
+    `Book a time: ${bookUrl}`,
+  ].join("\n");
 }
 
 /** The booking request's body; the length only when one was chosen. */

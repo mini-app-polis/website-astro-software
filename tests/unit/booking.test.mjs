@@ -5,7 +5,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  availabilityList,
   availabilityText,
   book,
   bookingBody,
@@ -18,6 +17,7 @@ import {
   monthLabel,
   monthOf,
   monthWeeks,
+  openDays,
   openLengths,
   shiftMonth,
   timeZoneChoices,
@@ -213,42 +213,51 @@ const WEEKS = {
   ],
 };
 
-test("the availability list holds the next two weeks by day, with the lengths open", () => {
-  const days = availabilityList(WEEKS, "America/Chicago", NOW);
+test("open days hold the next two weeks as start and end times", () => {
   assert.deepEqual(
-    days.map((d) => [d.label, d.times.map((t) => `${t.label} ${t.lengths}`)]),
+    openDays(WEEKS, "America/Chicago", NOW).map((d) => [d.key, d.label, d.ranges]),
     [
-      ["Fri, Jan 8", ["9:00 AM 14, 29 or 44 min", "9:30 AM 14 min"]],
-      ["Tue, Jan 12", ["10:00 AM 29 min"]],
-      ["Tue, Jan 19", ["5:00 AM 29 min"]],
+      ["2027-01-08", "Fri, Jan 8", ["9:00 AM – 9:45 AM"]],
+      ["2027-01-12", "Tue, Jan 12", ["10:00 AM – 10:30 AM"]],
+      ["2027-01-19", "Tue, Jan 19", ["5:00 AM – 5:30 AM"]],
     ],
   );
-  assert.deepEqual(availabilityList({ type: TYPE, slots: [] }, "UTC", NOW), []);
-  // A type with one length shows it.
-  const plain = { type: TYPE, slots: [{ starts_at: "2027-01-08T15:00:00Z", ends_at: "x" }] };
-  assert.equal(availabilityList(plain, "UTC", NOW)[0].times[0].lengths, "60 min");
+  assert.deepEqual(openDays({ type: TYPE, slots: [] }, "UTC", NOW), []);
 });
 
-test("the copied text names the zone, lists the times and ends with the booking link", () => {
-  const text = availabilityText(WEEKS, "America/New_York", NOW, "https://x.test/booking/");
+test("times that follow on make one stretch, and a gap starts another", () => {
+  const at = (time, lengths) => ({ starts_at: `2027-01-08T${time}:00Z`, ends_at: "x", lengths });
+  const slots = [at("19:00", [14, 29]), at("16:30", [14, 29]), at("16:00", [29]), at("17:00", [14, 29, 44, 59])];
+  assert.deepEqual(openDays({ type: LENGTHS.type, slots }, "UTC", NOW)[0].ranges, [
+    "4:00 PM – 6:00 PM",
+    "7:00 PM – 7:30 PM",
+  ]);
+  // A type with one length uses it.
+  const plain = { type: TYPE, slots: [{ starts_at: "2027-01-08T15:00:00Z", ends_at: "x" }] };
+  assert.deepEqual(openDays(plain, "UTC", NOW)[0].ranges, ["3:00 PM – 4:00 PM"]);
+});
+
+test("the last day is shown whole, and the day after it not at all", () => {
+  const slot = (starts_at) => ({ starts_at, ends_at: "x" });
+  const slots = [slot("2027-01-19T10:00:00Z"), slot("2027-01-19T22:00:00Z"), slot("2027-01-20T10:00:00Z")];
+  assert.deepEqual(
+    openDays({ type: TYPE, slots }, "UTC", NOW).map((d) => [d.label, d.ranges]),
+    [["Tue, Jan 19", ["10:00 AM – 11:00 AM", "10:00 PM – 11:00 PM"]]],
+  );
+});
+
+test("the copied text names the zone, lists the open times and ends with the booking link", () => {
   assert.equal(
-    text,
+    availabilityText(WEEKS, "America/New_York", NOW, "https://x.test/booking/"),
     [
       "General meeting with Kaiano Levine (14, 29, 44 or 59 minutes)",
       "Open times for the next 2 weeks, in America/New York time:",
       "",
-      "Fri, Jan 8",
-      "  10:00 AM (14, 29 or 44 min)",
-      "  10:30 AM (14 min)",
-      "",
-      "Tue, Jan 12",
-      "  11:00 AM (29 min)",
-      "",
-      "Tue, Jan 19",
-      "  6:00 AM (29 min)",
+      "Fri, Jan 8: 10:00 AM – 10:45 AM",
+      "Tue, Jan 12: 11:00 AM – 11:30 AM",
+      "Tue, Jan 19: 6:00 AM – 6:30 AM",
       "",
       "Book a time: https://x.test/booking/",
     ].join("\n"),
   );
-  assert.equal(availabilityText(WEEKS, "UTC", NOW).includes("Book a time"), false);
 });
