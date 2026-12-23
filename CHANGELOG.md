@@ -1,3 +1,9 @@
+# [2.10.0](https://github.com/mini-app-polis/website-astro-software/compare/v2.9.0...v2.10.0) (2026-12-23)
+
+### Features
+
+* **booking:** add shareable availability page with copy button ([1f2b534](https://github.com/mini-app-polis/website-astro-software/commit/1f2b534716e16f397fe007aee61db968f591574d))
+
 # [2.9.0](https://github.com/mini-app-polis/website-astro-software/compare/v2.8.1...v2.9.0) (2026-12-22)
 
 ### Bug Fixes
