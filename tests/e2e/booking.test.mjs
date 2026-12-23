@@ -281,21 +281,18 @@ async function copied(page, dialog) {
   return page.evaluate(() => navigator.clipboard.readText());
 }
 
-test("the availability pop-up shows each day's start and end times and copies them all", async () => {
+test("the availability pop-up lists each day's start and end times and copies them all", async () => {
   const later = [SLOTS[2], FAR_SLOT].map((s) => ({ ...s, lengths: [29] }));
   const { page, dialog } = await openAvailability([...LENGTHS_SLOTS, ...later], LENGTHS_TYPE);
   await dialog.getByText("9:00 AM – 9:45 AM").waitFor();
-  assert.equal(await dialog.getByRole("button", { name: "Fri, Jan 8" }).getAttribute("aria-pressed"), "true");
-  assert.equal(await dialog.getByRole("button", { name: "Mon, Jan 25" }).count(), 0);
-
-  await dialog.getByRole("button", { name: "Tue, Jan 12" }).click();
-  await dialog.getByText("10:00 AM – 10:30 AM").waitFor();
-  assert.equal(await dialog.getByText("9:00 AM – 9:45 AM").count(), 0);
+  assert.deepEqual(await dialog.locator("dt").allTextContents(), ["Fri, Jan 8", "Tue, Jan 12"]);
+  assert.deepEqual(await dialog.locator("dd").allTextContents(), ["9:00 AM – 9:45 AM", "10:00 AM – 10:30 AM"]);
+  assert.equal(await dialog.getByText(/General meeting|minutes/).count(), 0);
 
   const text = await copied(page, dialog);
   assert.match(text, /in America\/Chicago time:/);
   assert.match(text, /Fri, Jan 8: 9:00 AM – 9:45 AM\nTue, Jan 12: 10:00 AM – 10:30 AM\n/);
-  assert.doesNotMatch(text, /Jan 25/);
+  assert.doesNotMatch(text, /Jan 25|General meeting|minutes/);
   assert.match(text, /Book a time: http:\/\/localhost:4329\/booking\/$/);
   await page.close();
 });
@@ -322,14 +319,15 @@ test("the availability pop-up says so when nothing is open or the times cannot b
   }
 });
 
-test("the shareable link opens the pop-up, which leads on to booking", async () => {
+test("the shareable link opens the pop-up, and closing it leaves the booking page", async () => {
   const { page } = await openPage(
     { availability: () => [200, { data: { type: TYPE, slots: SLOTS } }], book: () => [500, {}] },
     { path: "/booking/availability/", now: NOW },
   );
   const dialog = page.getByRole("dialog", { name: "My availability" });
   await dialog.getByText("9:00 AM – 10:00 AM").waitFor();
-  await dialog.getByRole("button", { name: "Book a time" }).click();
+  assert.equal(await dialog.getByRole("button", { name: /book/i }).count(), 0);
+  await dialog.getByRole("button", { name: "Close" }).click();
   await dialog.waitFor({ state: "hidden" });
   await page.waitForURL(`${SITE}/booking/`);
   await page.getByRole("button", { name: "Book a Meeting" }).click();

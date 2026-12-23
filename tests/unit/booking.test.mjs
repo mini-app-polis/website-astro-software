@@ -250,8 +250,7 @@ test("the copied text names the zone, lists the open times and ends with the boo
   assert.equal(
     availabilityText(WEEKS, "America/New_York", NOW, "https://x.test/booking/"),
     [
-      "General meeting with Kaiano Levine (14, 29, 44 or 59 minutes)",
-      "Open times for the next 2 weeks, in America/New York time:",
+      "Kaiano Levine's availability for the next 2 weeks, in America/New York time:",
       "",
       "Fri, Jan 8: 10:00 AM – 10:45 AM",
       "Tue, Jan 12: 11:00 AM – 11:30 AM",
