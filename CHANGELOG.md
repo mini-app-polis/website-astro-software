@@ -1,3 +1,13 @@
+# [2.12.0](https://github.com/mini-app-polis/website-astro-software/compare/v2.11.0...v2.12.0) (2026-12-23)
+
+### Bug Fixes
+
+* **review:** address the review's findings on [#100](https://github.com/mini-app-polis/website-astro-software/issues/100) ([26d1025](https://github.com/mini-app-polis/website-astro-software/commit/26d1025fbb0db96f93fc9494509741b14d1b9f43))
+
+### Features
+
+* **booking:** show availability as a simple list of days and times ([25c042d](https://github.com/mini-app-polis/website-astro-software/commit/25c042d1b58950f4d62a835aeeed0221d22d2231))
+
 # [2.11.0](https://github.com/mini-app-polis/website-astro-software/compare/v2.10.1...v2.11.0) (2026-12-23)
 
 ### Features
