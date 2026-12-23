@@ -173,6 +173,85 @@ export function lengthsText(type: BookingType): string {
   return `${all.slice(0, -1).join(", ")} or ${all[all.length - 1]} minutes`;
 }
 
+/** How many days ahead the shareable availability reaches. */
+export const AVAILABILITY_DAYS = 14;
+
+/** The slots starting from ``now`` and within the next ``days`` days. */
+export function upcomingSlots(slots: Slot[], now: Date, days = AVAILABILITY_DAYS): Slot[] {
+  const from = now.getTime();
+  const until = from + days * 24 * 60 * 60 * 1000;
+  return slots.filter((s) => {
+    const at = new Date(s.starts_at).getTime();
+    return at >= from && at < until;
+  });
+}
+
+/** The minutes a meeting can last at one time, as the visitor reads them: "29 min",
+ * or "14, 29 or 44 min" when several are open. */
+export function slotLengthsText(availability: Availability, slot: Slot): string {
+  const open = openLengths(availability, slot.starts_at);
+  const all = open.length ? open : [availability.type.duration_minutes];
+  if (all.length < 2) return `${all[0]} min`;
+  return `${all.slice(0, -1).join(", ")} or ${all[all.length - 1]} min`;
+}
+
+/** One open time of the shareable list: its start and the lengths it can last. */
+export interface ListedTime {
+  starts_at: string;
+  label: string;
+  lengths: string;
+}
+
+/** One day of the shareable list; days without open times are left out. */
+export interface ListedDay {
+  key: string;
+  label: string;
+  times: ListedTime[];
+}
+
+/** The open times of the next two weeks from ``now``, by day, in ``timeZone``. */
+export function availabilityList(
+  availability: Availability,
+  timeZone: string,
+  now: Date,
+  locale = "en-US",
+): ListedDay[] {
+  const slots = upcomingSlots(availability.slots, now);
+  const byStart = new Map(slots.map((s) => [s.starts_at, s]));
+  return groupByDay(slots, timeZone, locale).map((day) => ({
+    key: day.key,
+    label: day.label,
+    times: day.slots.map((s) => ({
+      starts_at: s.starts_at,
+      label: s.label,
+      lengths: slotLengthsText(availability, byStart.get(s.starts_at) as Slot),
+    })),
+  }));
+}
+
+/** The same list as plain text for an email, naming the time zone and ending
+ * with ``bookUrl`` when given. */
+export function availabilityText(
+  availability: Availability,
+  timeZone: string,
+  now: Date,
+  bookUrl?: string,
+  locale = "en-US",
+): string {
+  const days = availabilityList(availability, timeZone, now, locale);
+  const { type } = availability;
+  const lines = [
+    `${type.title} with ${type.person} (${lengthsText(type)})`,
+    `Open times for the next ${AVAILABILITY_DAYS / 7} weeks, in ${timeZoneLabel(timeZone)} time:`,
+  ];
+  for (const day of days) {
+    lines.push("", `${day.label}`);
+    for (const t of day.times) lines.push(`  ${t.label} (${t.lengths})`);
+  }
+  if (bookUrl) lines.push("", `Book a time: ${bookUrl}`);
+  return lines.join("\n");
+}
+
 /** The booking request's body; the length only when one was chosen. */
 export function bookingBody(input: {
   startsAt: string;
