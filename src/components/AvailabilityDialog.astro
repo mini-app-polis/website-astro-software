@@ -1,0 +1,201 @@
+---
+// The availability pop-up on the booking page: the next two weeks laid out as
+// the booking pop-up is, but showing when each day's open time starts and ends
+// instead of times to pick, with a button that copies all of it as text. No
+// spam check: it only reads. It opens from the page's #openAvailability button,
+// and by itself at #availability, the address /booking/availability leads to.
+interface Props {
+  apiBase: string;
+  typeId: string;
+}
+const { apiBase, typeId } = Astro.props;
+---
+
+<dialog
+  id="availabilityDialog"
+  aria-label="My availability"
+  data-api-base={apiBase}
+  data-type-id={typeId}
+  class="m-auto max-h-[90vh] w-[min(40rem,calc(100%-2rem))] overflow-y-auto rounded-2xl border border-white/10 bg-slate-950 p-6 text-slate-100 backdrop:bg-black/70"
+>
+  <div class="mb-4 flex items-center justify-between">
+    <p class="font-display text-lg tracking-tight">My availability</p>
+    <button
+      id="closeAvailability"
+      type="button"
+      aria-label="Close"
+      class="font-mono text-sm text-slate-500 hover:text-accent"
+    >
+      ✕
+    </button>
+  </div>
+
+  <p id="availabilityStatus" class="text-sm text-slate-400" role="status"></p>
+  <p id="availabilityError" class="text-sm text-red-400" role="alert"></p>
+
+  <div id="availabilityContent" class="hidden space-y-5">
+    <div>
+      <p id="availabilityTitle" class="text-sm font-medium text-slate-100"></p>
+      <p id="availabilityMeta" class="text-xs text-slate-400"></p>
+      <label class="mt-3 flex items-center gap-2 text-xs text-slate-400">
+        Time zone
+        <select
+          id="availabilityZone"
+          class="max-w-[14rem] rounded-lg border border-white/10 bg-slate-950 px-2 py-1 text-xs text-slate-200 focus:border-white/25 focus:outline-none"
+        ></select>
+      </label>
+    </div>
+
+    <div id="availabilityDays"></div>
+
+    <div class="flex flex-wrap items-center gap-3">
+      <button
+        id="copyAvailability"
+        type="button"
+        class="rounded-full border border-white/15 px-6 py-2.5 font-mono text-sm text-slate-200 transition-colors hover:border-accent hover:text-accent"
+      >
+        Copy my availability
+      </button>
+      <button
+        id="availabilityBook"
+        type="button"
+        class="rounded-full bg-accent px-6 py-2.5 font-mono text-sm font-semibold text-black transition-opacity hover:opacity-90"
+      >
+        Book a time →
+      </button>
+      <span id="copyStatus" class="text-xs text-slate-400" role="status"></span>
+    </div>
+  </div>
+</dialog>
+
+<script>
+  import {
+    availabilityText,
+    fetchAvailability,
+    lengthsText,
+    monthOf,
+    openDays,
+    timeZoneChoices,
+    timeZoneLabel,
+    visitorTimeZone,
+    type Availability,
+  } from "../lib/booking";
+  import { el, monthCalendar } from "../lib/month-calendar";
+
+  const HASH = "#availability";
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const dialog = $<HTMLDialogElement>("availabilityDialog");
+  const statusEl = $("availabilityStatus");
+  const errorEl = $("availabilityError");
+  const content = $("availabilityContent");
+  const zoneEl = $<HTMLSelectElement>("availabilityZone");
+  const daysEl = $("availabilityDays");
+  const copyStatus = $("copyStatus");
+
+  let availability: Availability | null = null;
+  // When the times were loaded, so the days shown and copied agree.
+  let now = new Date();
+  // The day and month shown; unset, the first open day and its month.
+  let dayKey: string | null = null;
+  let month: string | null = null;
+
+  function render() {
+    if (!availability) return;
+    copyStatus.textContent = "";
+    const days = openDays(availability, zoneEl.value, now);
+    const day = days.find((d) => d.key === dayKey) ?? days[0];
+    if (!day) return;
+
+    const calendar = monthCalendar({
+      days,
+      chosen: day.key,
+      month: month ?? monthOf(day.key),
+      onDay: (key) => {
+        dayKey = key;
+        render();
+      },
+      onMonth: (next) => {
+        month = next;
+        dayKey = days.find((d) => monthOf(d.key) === next)?.key ?? dayKey;
+        render();
+      },
+    });
+    const column = el("div", "space-y-2");
+    column.append(el("p", "font-mono text-xs uppercase tracking-widest text-slate-500", day.label));
+    const list = el("ul", "space-y-2");
+    for (const range of day.ranges) {
+      list.append(
+        el("li", "rounded-lg border border-white/15 bg-white/[0.03] px-3 py-2 text-center font-mono text-sm text-slate-200", range),
+      );
+    }
+    column.append(list);
+    const layout = el("div", "grid gap-6 sm:grid-cols-[1fr_13rem]");
+    layout.append(calendar, column);
+    daysEl.replaceChildren(layout);
+  }
+
+  async function open() {
+    if (dialog.open) return;
+    availability = null;
+    dayKey = null;
+    month = null;
+    content.classList.add("hidden");
+    errorEl.textContent = "";
+    statusEl.textContent = "Loading open times…";
+    dialog.showModal();
+    try {
+      availability = await fetchAvailability(dialog.dataset.apiBase ?? "", dialog.dataset.typeId ?? "");
+    } catch (e) {
+      statusEl.textContent = "";
+      errorEl.textContent = e instanceof Error ? e.message : String(e);
+      return;
+    }
+    now = new Date();
+    const { type } = availability;
+    const own = visitorTimeZone(type.time_zone);
+    if (openDays(availability, own, now).length === 0) {
+      statusEl.textContent = "No open times in the next two weeks. Check back soon, or use the contact page.";
+      return;
+    }
+    statusEl.textContent = "";
+    $("availabilityTitle").textContent = type.title;
+    $("availabilityMeta").textContent = `${lengthsText(type)} with ${type.person}`;
+    zoneEl.replaceChildren(...timeZoneChoices(own, type.time_zone).map((z) => new Option(timeZoneLabel(z), z)));
+    zoneEl.value = own;
+    content.classList.remove("hidden");
+    render();
+  }
+
+  zoneEl.addEventListener("change", () => {
+    dayKey = null;
+    month = null;
+    render();
+  });
+
+  $("copyAvailability").addEventListener("click", async () => {
+    if (!availability) return;
+    const text = availabilityText(availability, zoneEl.value, now, new URL("/booking/", location.href).href);
+    try {
+      await navigator.clipboard.writeText(text);
+      copyStatus.textContent = "Copied.";
+    } catch {
+      copyStatus.textContent = "Could not copy.";
+    }
+  });
+
+  const openFromHash = () => {
+    if (location.hash === HASH) void open();
+  };
+  $("openAvailability").addEventListener("click", () => void open());
+  $("closeAvailability").addEventListener("click", () => dialog.close());
+  $("availabilityBook").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (e) => {
+    // A click on the backdrop lands on the dialog itself.
+    if (e.target === dialog) dialog.close();
+  });
+  dialog.addEventListener("close", () => {
+    if (location.hash === HASH) history.replaceState(null, "", location.pathname + location.search);
+  });
+  window.addEventListener("hashchange", openFromHash);
+  openFromHash();
+</script>

@@ -1,4 +1,5 @@
 ---
+import AvailabilityDialog from "../../components/AvailabilityDialog.astro";
 import Page from "../../layouts/Page.astro";
 
 const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? "";
@@ -17,7 +18,7 @@ const typeId = "general-meeting";
 
     <p class="text-sm text-slate-400">
       Just want to see when I am free?
-      <a href="/booking/availability/" class="text-accent hover:underline">View my availability</a>.
+      <button id="openAvailability" type="button" class="text-accent hover:underline">View my availability</button>.
     </p>
 
     <div class="rounded-2xl border border-white/10 bg-white/[0.02] p-6 shadow-soft">
@@ -145,6 +146,8 @@ const typeId = "general-meeting";
     </div>
   </dialog>
 
+  <AvailabilityDialog apiBase={apiBase} typeId={typeId} />
+
   <script
     src="https://challenges.cloudflare.com/turnstile/v0/api.js"
     async
@@ -160,18 +163,15 @@ const typeId = "general-meeting";
       groupByDay,
       lengthLabel,
       lengthsText,
-      monthLabel,
       monthOf,
-      monthWeeks,
       openLengths,
-      shiftMonth,
       timeZoneChoices,
       timeZoneLabel,
       visitorTimeZone,
       whenText,
       type Availability,
-      type Day,
     } from "../../lib/booking";
+    import { el, monthCalendar } from "../../lib/month-calendar";
 
     type Turnstile = {
       render: (el: HTMLElement, opts: Record<string, unknown>) => string;
@@ -218,23 +218,10 @@ const typeId = "general-meeting";
     let dayKey: string | null = null;
     let month: string | null = null;
 
-    const DAY =
-      "rounded-lg border border-white/15 py-2 font-mono text-xs text-slate-100 transition-colors hover:border-accent hover:text-accent";
-    const DAY_CHOSEN = "rounded-lg border border-accent bg-accent py-2 font-mono text-xs font-semibold text-black";
-    const NAV =
-      "rounded-full px-2 font-mono text-sm text-slate-400 transition-colors hover:text-accent disabled:opacity-30 disabled:hover:text-slate-400";
-    const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-
     function timeZone(): string {
       return zone ?? visitorTimeZone(availability?.type.time_zone ?? "UTC");
     }
 
-    function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = "") {
-      const node = document.createElement(tag);
-      node.className = className;
-      node.textContent = text;
-      return node;
-    }
     let token = "";
     let widgetId: string | null = null;
     let busy = false;
@@ -285,9 +272,6 @@ const typeId = "general-meeting";
       }
       const day = days.find((d) => d.key === dayKey) ?? days[0];
       const shown = month ?? monthOf(day.key);
-      const firstMonth = monthOf(days[0].key);
-      const lastMonth = monthOf(days[days.length - 1].key);
-      const byKey = new Map<string, Day>(days.map((d) => [d.key, d]));
 
       // Another month shows its first open day's times, when it has one.
       const showMonth = (next: string) => {
@@ -298,45 +282,16 @@ const typeId = "general-meeting";
       };
 
       const layout = el("div", "grid gap-6 sm:grid-cols-[1fr_9rem]");
-      const calendar = el("div");
-      const head = el("div", "mb-3 flex items-center justify-between");
-      const prev = el("button", NAV, "‹");
-      prev.type = "button";
-      prev.setAttribute("aria-label", "Previous month");
-      prev.disabled = shown <= firstMonth;
-      prev.addEventListener("click", () => showMonth(shiftMonth(shown, -1)));
-      const next = el("button", NAV, "›");
-      next.type = "button";
-      next.setAttribute("aria-label", "Next month");
-      next.disabled = shown >= lastMonth;
-      next.addEventListener("click", () => showMonth(shiftMonth(shown, 1)));
-      head.append(prev, el("p", "text-sm font-medium text-slate-100", monthLabel(shown)), next);
-
-      const grid = el("div", "grid grid-cols-7 gap-1 text-center");
-      for (const w of WEEKDAYS) grid.append(el("p", "pb-1 font-mono text-[10px] uppercase tracking-widest text-slate-500", w));
-      for (const key of monthWeeks(shown).flat()) {
-        if (!key) {
-          grid.append(el("span"));
-          continue;
-        }
-        const open = byKey.get(key);
-        const n = String(Number(key.slice(8)));
-        if (!open) {
-          grid.append(el("span", "py-2 font-mono text-xs text-slate-600", n));
-          continue;
-        }
-        const chosen = key === day.key;
-        const button = el("button", chosen ? DAY_CHOSEN : DAY, n);
-        button.type = "button";
-        button.setAttribute("aria-label", open.label);
-        button.setAttribute("aria-pressed", String(chosen));
-        button.addEventListener("click", () => {
+      const calendar = monthCalendar({
+        days,
+        chosen: day.key,
+        month: shown,
+        onDay: (key) => {
           dayKey = key;
           renderTimes();
-        });
-        grid.append(button);
-      }
-      calendar.append(head, grid);
+        },
+        onMonth: showMonth,
+      });
 
       const column = el("div", "space-y-2");
       column.append(el("p", "font-mono text-xs uppercase tracking-widest text-slate-500", day.label));

@@ -261,84 +261,79 @@ test("an API that cannot be reached says so", async () => {
   await page.close();
 });
 
-// The shareable availability page: no Turnstile, the next two weeks from a
-// fixed "now", so the slot on Jan 25 is out of reach.
+// The availability pop-up: no Turnstile, the next two weeks from a fixed
+// "now", so the slot on Jan 25 is out of reach.
 const NOW = new Date("2027-01-05T12:00:00Z");
-const WEEKS_SLOTS = [...SLOTS, { starts_at: "2027-01-25T16:00:00Z", ends_at: "2027-01-25T17:00:00Z" }];
+const FAR_SLOT = { starts_at: "2027-01-25T16:00:00Z", ends_at: "2027-01-25T17:00:00Z" };
 
-function openAvailability(api) {
-  return openPage(api, { path: "/booking/availability/", now: NOW });
+async function openAvailability(slots, type = TYPE) {
+  const { page } = await openPage(
+    { availability: () => (slots ? [200, { data: { type, slots } }] : [502, {}]), book: () => [500, {}] },
+    { now: NOW },
+  );
+  await page.getByRole("button", { name: "View my availability" }).click();
+  return { page, dialog: page.getByRole("dialog", { name: "My availability" }) };
 }
 
-test("the availability page lists the next two weeks by day, copies them as text and leads to booking", async () => {
-  const { page } = await openAvailability({
-    availability: () => [200, { data: { type: LENGTHS_TYPE, slots: [...LENGTHS_SLOTS, ...WEEKS_SLOTS.slice(2).map((s) => ({ ...s, lengths: [29] }))] } }],
-    book: () => [500, {}],
-  });
-  await page.getByText("Fri, Jan 8").waitFor();
-  await page.getByText("9:00 AM · 14, 29 or 44 min").waitFor();
-  await page.getByText("9:30 AM · 14 min").waitFor();
-  await page.getByText("Tue, Jan 12").waitFor();
-  assert.equal(await page.getByText("Jan 25").count(), 0);
-  assert.equal(await page.locator(".cf-turnstile").count(), 0);
+async function copied(page, dialog) {
+  await dialog.getByRole("button", { name: "Copy my availability" }).click();
+  await dialog.getByText("Copied.").waitFor();
+  return page.evaluate(() => navigator.clipboard.readText());
+}
 
-  await page.getByRole("button", { name: "Copy my availability" }).click();
-  await page.getByText("Copied.").waitFor();
-  const text = await page.evaluate(() => navigator.clipboard.readText());
-  assert.match(text, /^General meeting with Kaiano Levine/);
+test("the availability pop-up shows each day's start and end times and copies them all", async () => {
+  const later = [SLOTS[2], FAR_SLOT].map((s) => ({ ...s, lengths: [29] }));
+  const { page, dialog } = await openAvailability([...LENGTHS_SLOTS, ...later], LENGTHS_TYPE);
+  await dialog.getByText("9:00 AM – 9:45 AM").waitFor();
+  assert.equal(await dialog.getByRole("button", { name: "Fri, Jan 8" }).getAttribute("aria-pressed"), "true");
+  assert.equal(await dialog.getByRole("button", { name: "Mon, Jan 25" }).count(), 0);
+
+  await dialog.getByRole("button", { name: "Tue, Jan 12" }).click();
+  await dialog.getByText("10:00 AM – 10:30 AM").waitFor();
+  assert.equal(await dialog.getByText("9:00 AM – 9:45 AM").count(), 0);
+
+  const text = await copied(page, dialog);
   assert.match(text, /in America\/Chicago time:/);
-  assert.match(text, /Fri, Jan 8\n {2}9:00 AM \(14, 29 or 44 min\)\n {2}9:30 AM \(14 min\)/);
-  assert.match(text, /Tue, Jan 12\n {2}10:00 AM \(29 min\)/);
+  assert.match(text, /Fri, Jan 8: 9:00 AM – 9:45 AM\nTue, Jan 12: 10:00 AM – 10:30 AM\n/);
   assert.doesNotMatch(text, /Jan 25/);
   assert.match(text, /Book a time: http:\/\/localhost:4329\/booking\/$/);
+  await page.close();
+});
 
-  await page.getByRole("link", { name: /Book a Meeting/ }).click();
+test("a change of time zone shows and copies the availability in it", async () => {
+  const { page, dialog } = await openAvailability(SLOTS);
+  await dialog.getByText("9:00 AM – 10:00 AM").waitFor();
+  await dialog.getByLabel("Time zone").selectOption("America/New_York");
+  await dialog.getByText("10:00 AM – 11:00 AM").waitFor();
+  assert.equal(await dialog.getByText("9:00 AM – 10:00 AM").count(), 0);
+  assert.match(await copied(page, dialog), /Fri, Jan 8: 10:00 AM – 11:00 AM, 12:00 PM – 1:00 PM/);
+  await page.close();
+});
+
+test("the availability pop-up says so when nothing is open or the times cannot be loaded", async () => {
+  for (const [slots, message] of [
+    [[FAR_SLOT], "No open times in the next two weeks."],
+    [null, "Open times could not be loaded just now."],
+  ]) {
+    const { page, dialog } = await openAvailability(slots);
+    await dialog.getByText(message).waitFor();
+    assert.equal(await dialog.getByRole("button", { name: "Copy my availability" }).isVisible(), false);
+    await page.close();
+  }
+});
+
+test("the shareable link opens the pop-up, which leads on to booking", async () => {
+  const { page } = await openPage(
+    { availability: () => [200, { data: { type: TYPE, slots: SLOTS } }], book: () => [500, {}] },
+    { path: "/booking/availability/", now: NOW },
+  );
+  const dialog = page.getByRole("dialog", { name: "My availability" });
+  await dialog.getByText("9:00 AM – 10:00 AM").waitFor();
+  await dialog.getByRole("button", { name: "Book a time" }).click();
+  await dialog.waitFor({ state: "hidden" });
   await page.waitForURL(`${SITE}/booking/`);
-  await page.close();
-});
-
-test("a change of time zone shows and copies the times in it", async () => {
-  const { page } = await openAvailability({
-    availability: () => [200, { data: { type: TYPE, slots: WEEKS_SLOTS } }],
-    book: () => [500, {}],
-  });
-  await page.getByText("9:00 AM · 60 min").waitFor();
-  await page.locator("#availabilityZone").selectOption("America/New_York");
-  await page.getByText("10:00 AM · 60 min").waitFor();
-  assert.equal(await page.getByText("9:00 AM · 60 min").count(), 0);
-
-  await page.getByRole("button", { name: "Copy my availability" }).click();
-  await page.getByText("Copied.").waitFor();
-  const text = await page.evaluate(() => navigator.clipboard.readText());
-  assert.match(text, /in America\/New York time:/);
-  assert.match(text, /Fri, Jan 8\n {2}10:00 AM \(60 min\)/);
-  await page.close();
-});
-
-test("the availability page says so when nothing is open", async () => {
-  const { page } = await openAvailability({
-    availability: () => [200, { data: { type: TYPE, slots: [WEEKS_SLOTS[3]] } }],
-    book: () => [500, {}],
-  });
-  await page.getByText("No open times in the next two weeks.").waitFor();
-  assert.equal(await page.getByRole("button", { name: "Copy my availability" }).isVisible(), false);
-  await page.close();
-});
-
-test("the availability page says so when the times cannot be loaded", async () => {
-  const { page } = await openAvailability({
-    availability: () => [502, { error: { code: "booking_unavailable", message: "x" } }],
-    book: () => [500, {}],
-  });
-  await page.getByText("Open times could not be loaded just now.").waitFor();
-  assert.equal(await page.getByRole("button", { name: "Copy my availability" }).isVisible(), false);
-  await page.close();
-});
-
-test("the booking page links to the availability page", async () => {
-  const { page } = await openPage({ availability: () => [500, {}], book: () => [500, {}] });
-  await page.getByRole("link", { name: "View my availability" }).click();
-  await page.waitForURL(`${SITE}/booking/availability/`);
+  await page.getByRole("button", { name: "Book a Meeting" }).click();
+  await page.getByRole("dialog", { name: "Book a meeting" }).getByRole("button", { name: "9:00 AM" }).waitFor();
   await page.close();
 });
 
