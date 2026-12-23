@@ -1,6 +1,5 @@
-// The month calendar the booking and availability pop-ups share: the open days
-// as buttons, the chosen one marked, and the months that have any to step
-// through.
+// The booking pop-up's month calendar: the open days as buttons, the chosen
+// one marked, and the months that have any to step through.
 
 import { monthLabel, monthOf, monthWeeks, shiftMonth } from "./booking";
 

@@ -186,6 +186,12 @@ export interface OpenDay {
   ranges: string[];
 }
 
+/** The day ``at`` falls on in ``timeZone``. */
+function dayAt(at: number, timeZone: string, locale: string): Day {
+  const iso = new Date(at).toISOString();
+  return groupByDay([{ starts_at: iso, ends_at: iso }], timeZone, locale)[0];
+}
+
 /** The stretches of time open from today through ``AVAILABILITY_DAYS`` days on,
  * by the day they start on in ``timeZone``; days without any are left out.
  *
@@ -210,13 +216,11 @@ export function openDays(availability: Availability, timeZone: string, now: Date
   }
 
   const time = new Intl.DateTimeFormat(locale, { timeZone, hour: "numeric", minute: "2-digit" });
-  const iso = (at: number) => new Date(at).toISOString();
-  const dayOf = (at: number) => groupByDay([{ starts_at: iso(at), ends_at: iso(at) }], timeZone, locale)[0];
   // Whole days, so the last one is not cut off at the present time of day.
-  const lastKey = dayOf(now.getTime() + AVAILABILITY_DAYS * 24 * 60 * MINUTE).key;
+  const lastKey = dayAt(now.getTime() + AVAILABILITY_DAYS * 24 * 60 * MINUTE, timeZone, locale).key;
   const days = new Map<string, OpenDay>();
   for (const { from, to } of stretches) {
-    const { key, label } = dayOf(from);
+    const { key, label } = dayAt(from, timeZone, locale);
     if (key > lastKey) break;
     const day = days.get(key) ?? { key, label, ranges: [] };
     day.ranges.push(`${time.format(from)} – ${time.format(to)}`);
@@ -234,10 +238,8 @@ export function availabilityText(
   bookUrl: string,
   locale = "en-US",
 ): string {
-  const { type } = availability;
   return [
-    `${type.title} with ${type.person} (${lengthsText(type)})`,
-    `Open times for the next ${AVAILABILITY_DAYS / 7} weeks, in ${timeZoneLabel(timeZone)} time:`,
+    `${availability.type.person}'s availability for the next ${AVAILABILITY_DAYS / 7} weeks, in ${timeZoneLabel(timeZone)} time:`,
     "",
     ...openDays(availability, timeZone, now, locale).map((day) => `${day.label}: ${day.ranges.join(", ")}`),
     "",
