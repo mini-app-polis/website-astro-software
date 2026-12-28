@@ -1,3 +1,9 @@
+## [2.13.1](https://github.com/mini-app-polis/website-astro-software/compare/v2.13.0...v2.13.1) (2026-12-28)
+
+### Bug Fixes
+
+* **deps:** bump the dependencies group with 3 updates ([9982edb](https://github.com/mini-app-polis/website-astro-software/commit/9982edbfc63b499a1fab1ec42313fce7b38356d8))
+
 # [2.13.0](https://github.com/mini-app-polis/website-astro-software/compare/v2.12.0...v2.13.0) (2026-12-23)
 
 ### Bug Fixes
