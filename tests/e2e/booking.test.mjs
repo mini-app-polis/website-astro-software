@@ -76,7 +76,7 @@ after(async () => {
 });
 
 /** The booking page with the API answering as `api` says; returns what was booked. */
-async function openPage(api, { path = "/booking/", now, slowScripts = false } = {}) {
+async function openPage(api, { path = "/booking", now, slowScripts = false } = {}) {
   const context = await browser.newContext({
     timezoneId: "America/Chicago",
     permissions: ["clipboard-read", "clipboard-write"],
@@ -144,8 +144,8 @@ test("the times are shown and a time is booked", async () => {
 
 test("the gate opens even when Turnstile is ready before the page's own script", async () => {
   for (const [path, button] of [
-    ["/booking/", "#openBooking"],
-    ["/resume/", "#resumeContent"],
+    ["/booking", "#openBooking"],
+    ["/resume", "#resumeContent"],
   ]) {
     const { page } = await openPage(
       { availability: () => [500, {}], book: () => [500, {}] },
@@ -314,7 +314,7 @@ test("the availability pop-up lists each day's start and end times and copies th
   assert.match(text, /in Central Time:/);
   assert.match(text, /Fri, Jan 8: 9:00 AM – 9:45 AM\nTue, Jan 12: 10:00 AM – 10:30 AM\n/);
   assert.doesNotMatch(text, /Jan 25|General meeting|minutes/);
-  assert.match(text, /Book a time: http:\/\/localhost:4329\/booking\/$/);
+  assert.match(text, /Book a time: http:\/\/localhost:4329\/booking$/);
   await page.close();
 });
 
@@ -345,14 +345,14 @@ test("the availability pop-up says so when nothing is open or the times cannot b
 test("the shareable link opens the pop-up, and closing it leaves the booking page", async () => {
   const { page } = await openPage(
     { availability: () => [200, { data: { type: TYPE, slots: SLOTS } }], book: () => [500, {}] },
-    { path: "/booking/availability/", now: NOW },
+    { path: "/booking/availability", now: NOW },
   );
   const dialog = page.getByRole("dialog", { name: "My availability" });
   await dialog.getByText("9:00 AM – 10:00 AM").waitFor();
   assert.equal(await dialog.getByRole("button", { name: /book/i }).count(), 0);
   await dialog.getByRole("button", { name: "Close" }).click();
   await dialog.waitFor({ state: "hidden" });
-  await page.waitForURL(`${SITE}/booking/`);
+  await page.waitForURL(`${SITE}/booking`);
   await page.getByRole("button", { name: "Book a Meeting" }).click();
   await page.getByRole("dialog", { name: "Book a meeting" }).getByRole("button", { name: "9:00 AM" }).waitFor();
   await page.close();

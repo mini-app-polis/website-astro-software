@@ -126,7 +126,7 @@ const { apiBase, typeId } = Astro.props;
 
   $("copyAvailability").addEventListener("click", async () => {
     if (!availability) return;
-    const text = availabilityText(availability, zoneEl.value, now, new URL("/booking/", location.href).href);
+    const text = availabilityText(availability, zoneEl.value, now, new URL("/booking", location.href).href);
     try {
       await navigator.clipboard.writeText(text);
       copyStatus.textContent = "Copied.";
