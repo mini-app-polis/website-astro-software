@@ -1,16 +1,16 @@
 ---
 import Base from "./Base.astro";
 
-const { title, subtitle, subtitleHtml } = Astro.props as {
+const { title, subtitle, subtitleHtml, description = subtitle ?? title } = Astro.props as {
   title: string;
   subtitle?: string;
   // Optional trusted HTML subtitle. When set, renders instead of `subtitle`.
   // Must be author-controlled — not user input — because it bypasses escaping.
   subtitleHtml?: string;
+  // For search results and share previews; the subtitle when not given.
+  description?: string;
 };
 
-// Prefer explicit description from subtitle text; fall back to title.
-const description = subtitle ?? title;
 ---
 
 <Base title={title} description={description}>

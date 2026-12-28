@@ -22,6 +22,7 @@
   },
   "homepage": "https://github.com/mini-app-polis/website-astro-software#readme",
   "dependencies": {
+    "@astrojs/sitemap": "3.7.8",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "7.5.2",
     "js-yaml": "^5.6.1",

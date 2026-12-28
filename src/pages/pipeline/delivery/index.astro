@@ -6,7 +6,11 @@ const subtitleHtml =
   '<a href="https://dora.dev/guides/dora-metrics/" rel="noopener" class="text-accent hover:underline">DORA metrics</a> for each repository on the canonical pipeline: how often it ships, how fast, how often a deployment fails and how long recovery takes. The findings are on <a href="/pipeline" class="text-accent hover:underline">Details</a>.';
 ---
 
-<Page title="Pipeline Delivery" subtitleHtml={subtitleHtml}>
+<Page
+  title="Pipeline Delivery"
+  subtitleHtml={subtitleHtml}
+  description="DORA metrics for each repository: how often it ships, how fast, how often a deployment fails and how long recovery takes."
+>
   <div class="space-y-12">
     <DeliveryMetrics />
   </div>

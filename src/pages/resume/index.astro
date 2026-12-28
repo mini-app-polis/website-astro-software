@@ -6,7 +6,11 @@ const apiBase = import.meta.env.PUBLIC_API_URL ?? "";
 const resumeHref = apiBase ? `${apiBase.replace(/\/$/, "")}/v1/resume` : "#";
 ---
 
-<Page title="Resume" subtitle="Verified access via Cloudflare Turnstile.">
+<Page
+  title="Resume"
+  subtitle="Verified access via Cloudflare Turnstile."
+  description="The resume of Kaiano Levine, software engineer in the Twin Cities, MN."
+>
   <section class="mt-2 space-y-5">
     <p class="text-sm text-slate-400">
       This resume is protected to prevent automated scraping. Complete the

@@ -6,7 +6,11 @@ const subtitleHtml =
   'Ecosystem health scored against the <a href="/standards" class="text-accent hover:underline">standards</a>.';
 ---
 
-<Page title="Pipeline Summary" subtitleHtml={subtitleHtml}>
+<Page
+  title="Pipeline Summary"
+  subtitleHtml={subtitleHtml}
+  description="How healthy the Mini App Polis ecosystem is, scored against its engineering standards."
+>
   <div class="space-y-6">
     <EvaluationSummary />
   </div>

@@ -5,7 +5,11 @@ const subtitleHtml =
   'Findings scored against the <a href="/standards" class="text-accent hover:underline">standards</a>. Delivery figures from the canonical pipeline are on <a href="/pipeline/delivery" class="text-accent hover:underline">Delivery</a>.';
 ---
 
-<Page title="Pipeline Health" subtitleHtml={subtitleHtml}>
+<Page
+  title="Pipeline Health"
+  subtitleHtml={subtitleHtml}
+  description="Every open finding across the Mini App Polis repositories, checked against its engineering standards."
+>
   <div class="space-y-12">
     <section class="space-y-5" data-pipeline-browser>
       <div>
