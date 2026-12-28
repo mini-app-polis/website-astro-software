@@ -1,3 +1,9 @@
+# [2.14.0](https://github.com/mini-app-polis/website-astro-software/compare/v2.13.1...v2.14.0) (2026-12-28)
+
+### Features
+
+* **links:** keep each page's selections in its URL ([4cf337a](https://github.com/mini-app-polis/website-astro-software/commit/4cf337a28d5b2e63ca89bd733821ca7de648a1c6))
+
 ## [2.13.1](https://github.com/mini-app-polis/website-astro-software/compare/v2.13.0...v2.13.1) (2026-12-28)
 
 ### Bug Fixes
