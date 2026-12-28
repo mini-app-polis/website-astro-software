@@ -12,6 +12,9 @@
  * tracked rules the evaluator has no check for, and the catalog carries
  * them precisely so they read as unverified rather than absent — hiding
  * them here would make unverified rules look absent.
+ *
+ * A rule's id links to it (`/standards#<rule id>`): the link opens its domain
+ * and scrolls to it.
  */
 ---
 
@@ -77,13 +80,16 @@
 
   function ruleRow(rule: Rule): HTMLDivElement {
     const row = document.createElement("div");
-    row.className = "space-y-1.5 px-4 py-3";
+    row.id = rule.id;
+    row.className = "scroll-mt-24 space-y-1.5 px-4 py-3 target:bg-accent/10";
 
     const badges = document.createElement("div");
     badges.className = "flex flex-wrap items-center gap-2";
 
-    const id = document.createElement("span");
-    id.className = "font-mono text-xs text-slate-500";
+    const id = document.createElement("a");
+    id.href = `#${encodeURIComponent(rule.id)}`;
+    id.title = "Link to this rule";
+    id.className = "font-mono text-xs text-slate-500 hover:text-accent";
     id.textContent = rule.id;
     badges.appendChild(id);
 
@@ -147,6 +153,24 @@
     return details;
   }
 
+  /** Open and show the rule the URL names. */
+  function showLinkedRule() {
+    const id = decodeHash(location.hash);
+    const row = id ? document.getElementById(id) : null;
+    const details = row?.closest("details");
+    if (!row || !details || !domainsEl?.contains(row)) return;
+    details.open = true;
+    row.scrollIntoView();
+  }
+
+  function decodeHash(hash: string): string {
+    try {
+      return decodeURIComponent(hash.slice(1));
+    } catch {
+      return "";
+    }
+  }
+
   function fail() {
     if (!statusEl) return;
     statusEl.innerHTML =
@@ -193,10 +217,15 @@
 
       statusEl.classList.add("hidden");
       contentEl.classList.remove("hidden");
+      // The rules came after the page: going to the hash again is what makes
+      // the browser mark the row as its target.
+      if (location.hash) location.replace(location.hash);
+      showLinkedRule();
     } catch {
       fail();
     }
   }
 
+  window.addEventListener("hashchange", showLinkedRule);
   load();
 </script>

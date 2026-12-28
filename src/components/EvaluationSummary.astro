@@ -75,6 +75,7 @@ import StandardsVersion from "./StandardsVersion.astro";
       emptySeverityCounts,
     } from "../lib/severity";
     import {
+      BUCKETS,
       BUCKET_LABELS,
       sourceToBucket,
       sweepCluster,
@@ -83,6 +84,7 @@ import StandardsVersion from "./StandardsVersion.astro";
     import { esc } from "../lib/repos";
     import type { Bucket } from "../lib/sources";
     import type { Finding } from "../lib/finding";
+    import { readParam, writeParams } from "../lib/url-state";
 
     const rootEl = document.querySelector<HTMLElement>("[data-eval-summary]");
     if (!rootEl) throw new Error("EvaluationSummary root not found");
@@ -103,9 +105,10 @@ import StandardsVersion from "./StandardsVersion.astro";
       const baseUrl = String(BASE).replace(/\/$/, "");
       const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 
-      let currentView = "repo";
+      // Opened as the URL says: ?by= (the view) and ?type= (the run type).
+      let currentView = readParam("by", ["repo", "dimension", "rule"]) || "repo";
       // selectedSource is one of "all", "deterministic", "llm", "pipeline", "introspection"
-      let selectedSource: Bucket = "all";
+      let selectedSource: Bucket = (readParam("type", BUCKETS) as Bucket | "") || "all";
       // findingsByBucket: keyed by bucket name, value is array of findings.
       // Only holds the four real buckets; "all" is computed on demand from
       // the union so we don't double-store the data.
@@ -179,6 +182,7 @@ import StandardsVersion from "./StandardsVersion.astro";
         const v = btn.getAttribute("data-view");
         if (!v || v === currentView) return;
         currentView = v;
+        writeParams({ by: v });
         updateToggle();
         renderList();
       });
@@ -227,6 +231,7 @@ import StandardsVersion from "./StandardsVersion.astro";
         );
         if (!bucket || bucket === selectedSource) return;
         selectedSource = bucket;
+        writeParams({ type: bucket === "all" ? null : bucket });
         updateSourceTabs();
         renderList();
       });

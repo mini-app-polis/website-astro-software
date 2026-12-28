@@ -94,6 +94,7 @@ import { REPO_FILTERS, REPO_FILTER_LABELS } from "../lib/repos";
 
   <script>
     import { safeUrl } from "../lib/url";
+    import { readParam, writeParams } from "../lib/url-state";
     import {
       buildClass,
       buildDotClass,
@@ -195,8 +196,10 @@ import { REPO_FILTERS, REPO_FILTER_LABELS } from "../lib/repos";
     }
 
     let payload: RepoStatusPayload | null = null;
-    let filter: RepoFilter = "all";
-    let query = "";
+    // Opened as the URL says: ?build= (the filter) and ?q= (the search).
+    let filter: RepoFilter = normalizeFilter(readParam("build") || "all");
+    searchEl.value = readParam("q");
+    let query = searchEl.value.trim().toLowerCase();
 
     function matchesQuery(repo: RepoRow): boolean {
       if (!query) return true;
@@ -402,6 +405,7 @@ import { REPO_FILTERS, REPO_FILTER_LABELS } from "../lib/repos";
     root.querySelectorAll<HTMLElement>("[data-repo-filter]").forEach((btn) => {
       btn.addEventListener("click", () => {
         filter = normalizeFilter(btn.dataset.repoFilter);
+        writeParams({ build: filter === "all" ? null : filter });
         renderFilterCounts();
         renderList();
       });
@@ -409,6 +413,7 @@ import { REPO_FILTERS, REPO_FILTER_LABELS } from "../lib/repos";
 
     searchEl.addEventListener("input", () => {
       query = searchEl.value.trim().toLowerCase();
+      writeParams({ q: searchEl.value.trim() });
       renderList();
     });
 

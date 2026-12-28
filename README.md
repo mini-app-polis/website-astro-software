@@ -41,6 +41,10 @@ Every variable the site reads is listed, with what it does and its default,
 in [`.env.example`](.env.example). All are read at build time and baked into
 the static output, so all are public.
 
+## Links to a selection
+
+What a page has selected (a filter, a view, an open item) is kept in its URL, so the address bar can be shared. Read and write it with `src/lib/url-state.ts`, and check a value against the page's options before using it: a link says whatever its author wrote. A default such as this year is left out.
+
 ## Build
 
 ```bash
