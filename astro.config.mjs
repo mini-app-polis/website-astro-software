@@ -1,3 +1,4 @@
+import sitemap from "@astrojs/sitemap";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
 import requireEnv from "./integrations/require-env.mjs";
@@ -21,6 +22,6 @@ export default defineConfig({
   build: { format: "file" },
   // The link to share: the booking page with the availability pop-up open.
   redirects: { "/booking/availability": "/booking#availability" },
-  integrations: [requireEnv(["PUBLIC_API_URL", "PUBLIC_TURNSTILE_SITE_KEY"])],
+  integrations: [requireEnv(["PUBLIC_API_URL", "PUBLIC_TURNSTILE_SITE_KEY"]), sitemap()],
   vite: { plugins: [tailwindcss()] },
 });
