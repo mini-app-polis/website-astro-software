@@ -1,3 +1,9 @@
+# [2.15.0](https://github.com/mini-app-polis/website-astro-software/compare/v2.14.0...v2.15.0) (2026-12-28)
+
+### Features
+
+* **urls:** serve pages without a trailing slash ([b83b6e2](https://github.com/mini-app-polis/website-astro-software/commit/b83b6e2fc303f5174703ae21a51aa472bee20c9b))
+
 # [2.14.0](https://github.com/mini-app-polis/website-astro-software/compare/v2.13.1...v2.14.0) (2026-12-28)
 
 ### Features
