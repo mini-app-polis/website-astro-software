@@ -48,7 +48,9 @@ let browser;
 
 before(async () => {
   server = createServer(async (req, res) => {
-    const path = new URL(req.url, "http://localhost").pathname.replace(/\/$/, "/index.html");
+    const { pathname } = new URL(req.url, "http://localhost");
+    // As Cloudflare Pages serves it: /repos is repos.html.
+    const path = pathname === "/" ? "/index.html" : extname(pathname) ? pathname : `${pathname}.html`;
     try {
       const body = await readFile(new URL(`.${path}`, DIST));
       res.writeHead(200, { "content-type": TYPES[extname(path)] ?? "application/octet-stream" });
@@ -79,7 +81,7 @@ async function openPage(status, body) {
       body: JSON.stringify(body),
     }),
   );
-  await page.goto(`${site}/pipeline/delivery/`);
+  await page.goto(`${site}/pipeline/delivery`);
   return page;
 }
 

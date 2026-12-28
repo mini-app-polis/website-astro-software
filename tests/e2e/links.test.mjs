@@ -71,7 +71,9 @@ let browser;
 
 before(async () => {
   server = createServer(async (req, res) => {
-    const path = new URL(req.url, "http://localhost").pathname.replace(/\/$/, "/index.html");
+    const { pathname } = new URL(req.url, "http://localhost");
+    // As Cloudflare Pages serves it: /repos is repos.html.
+    const path = pathname === "/" ? "/index.html" : extname(pathname) ? pathname : `${pathname}.html`;
     try {
       const body = await readFile(new URL(`.${path}`, DIST));
       res.writeHead(200, { "content-type": TYPES[extname(path)] ?? "application/octet-stream" });
@@ -109,7 +111,7 @@ async function openPage(path) {
 const query = (page) => new URL(page.url()).search;
 
 test("a findings link opens on its filters, and picking others changes the URL", async () => {
-  const page = await openPage("/pipeline/?severity=WARN&dimension=delivery&type=deterministic");
+  const page = await openPage("/pipeline?severity=WARN&dimension=delivery&type=deterministic");
   await page.getByText("Finding CD-002").waitFor();
   assert.equal(await page.locator("article").count(), 1);
   for (const name of ["WARN", "Delivery", "Deterministic"]) {
@@ -125,7 +127,7 @@ test("a findings link opens on its filters, and picking others changes the URL",
 });
 
 test("a findings link to a repo past the first page reads on until it finds it", async () => {
-  const page = await openPage("/pipeline/?repo=later-cog");
+  const page = await openPage("/pipeline?repo=later-cog");
   await page.getByText("Finding CD-003").waitFor();
   assert.equal(await page.locator("article").count(), 1);
   assert.equal(await page.locator('[data-repo="later-cog"]').getAttribute("aria-pressed"), "true");
@@ -133,14 +135,14 @@ test("a findings link to a repo past the first page reads on until it finds it",
 });
 
 test("a filter the page does not have is ignored", async () => {
-  const page = await openPage("/pipeline/?severity=LOUD&type=nope");
+  const page = await openPage("/pipeline?severity=LOUD&type=nope");
   await page.getByText("Finding CD-001").waitFor();
   assert.equal(await page.locator('[data-severity=""]').getAttribute("aria-pressed"), "true");
   await page.close();
 });
 
 test("the summary opens on its view and run type", async () => {
-  const page = await openPage("/pipeline/summary/?by=rule&type=deterministic");
+  const page = await openPage("/pipeline/summary?by=rule&type=deterministic");
   await page.locator("[data-eval-summary-list]").getByText("CD-003").waitFor();
   assert.equal(await page.locator('[data-source-label="Deterministic"]').getAttribute("aria-pressed"), "true");
   await page.getByRole("button", { name: "By Repo" }).click();
@@ -149,7 +151,7 @@ test("the summary opens on its view and run type", async () => {
 });
 
 test("the repositories open on their filter and search", async () => {
-  const page = await openPage("/repos/?q=astro");
+  const page = await openPage("/repos?q=astro");
   await page.getByText("broken-site").first().waitFor();
   assert.equal(await page.locator("[data-repo-list] article").count(), 1);
   assert.equal(await page.locator("[data-repo-search]").inputValue(), "astro");
@@ -164,7 +166,7 @@ test("the repositories open on their filter and search", async () => {
 });
 
 test("a link to a rule opens its domain and marks the rule", async () => {
-  const page = await openPage("/standards/#CD-002");
+  const page = await openPage("/standards#CD-002");
   await page.getByText("Rule CD-002").waitFor({ state: "visible" });
   assert.equal(await page.locator("#CD-002").evaluate((row) => row.matches(":target")), true);
   await page.getByRole("link", { name: "CD-001" }).click();

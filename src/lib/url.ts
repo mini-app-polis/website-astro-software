@@ -16,3 +16,12 @@ export function safeUrl(value: unknown): string | null {
   }
   return parsed.protocol === "http:" || parsed.protocol === "https:" ? trimmed : null;
 }
+
+/**
+ * A page's address as visitors see it, from `Astro.url.pathname`: with each
+ * page built as one file, a build gives the file's name (`/sets.html`) where
+ * the dev server gives the address (`/sets`).
+ */
+export function pagePath(pathname: string): string {
+  return pathname.replace(/\/index\.html$|\.html$|\/$/, "") || "/";
+}
