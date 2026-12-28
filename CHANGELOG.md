@@ -1,3 +1,9 @@
+# [2.16.0](https://github.com/mini-app-polis/website-astro-software/compare/v2.15.0...v2.16.0) (2026-12-28)
+
+### Features
+
+* **seo:** add a sitemap, robots.txt, icons and a not-found page ([6af1ee9](https://github.com/mini-app-polis/website-astro-software/commit/6af1ee94f9dc422d20be5a9d3f6cddc1a615efe9))
+
 # [2.15.0](https://github.com/mini-app-polis/website-astro-software/compare/v2.14.0...v2.15.0) (2026-12-28)
 
 ### Features
