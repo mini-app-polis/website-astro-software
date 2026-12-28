@@ -196,9 +196,10 @@ const subtitleHtml =
       emptySeverityCounts,
       EMISSION_SEVERITIES,
     } from "../../lib/severity";
-    import { sweepCluster } from "../../lib/sources";
+    import { BUCKETS, sourceToBucket, sweepCluster } from "../../lib/sources";
     import { keepLatestRunPerRepoCluster } from "../../lib/latest-run";
     import type { Finding } from "../../lib/finding";
+    import { readParam, writeParams } from "../../lib/url-state";
 
     (function () {
       var root = document.querySelector("[data-pipeline-browser]");
@@ -221,10 +222,15 @@ const subtitleHtml =
       var pageSize = 200;
       var hasMore = false;
       var loading = false;
-      var selectedSeverity = "";
-      var selectedRepo = "";
-      var selectedDimension = "";
-      var selectedSource = "";
+      // The filters, opened as the URL says: ?severity=, ?repo=, ?dimension=
+      // and ?type= (the run type, by its bucket's name).
+      var selectedSeverity = readParam("severity", EMISSION_SEVERITIES);
+      var selectedRepo = readParam("repo");
+      var selectedDimension = readParam("dimension");
+      var selectedSource = sourceOfType(readParam("type", BUCKETS));
+      // A linked finding may be past the first page: pages are read until one
+      // matches, for the filters a link came with.
+      var seeking = Boolean(selectedSeverity || selectedRepo || selectedDimension || selectedSource);
 
       var dateFmt = new Intl.DateTimeFormat("en-US", {
         month: "short",
@@ -236,6 +242,27 @@ const subtitleHtml =
         minute: "2-digit",
         hour12: true,
       });
+
+      // A run type's button carries its sources; the URL, their bucket.
+      function sourceOfType(type: string): string {
+        if (!type) return "";
+        var btns = document.querySelectorAll("[data-source-buttons] button[data-source]");
+        for (var i = 0; i < btns.length; i++) {
+          var v = btns[i].getAttribute("data-source") || "";
+          if (v && sourceToBucket(v.split(",")[0]) === type) return v;
+        }
+        return "";
+      }
+
+      function writeFilters() {
+        seeking = false;
+        writeParams({
+          severity: selectedSeverity,
+          repo: selectedRepo,
+          dimension: selectedDimension,
+          type: selectedSource ? sourceToBucket(selectedSource.split(",")[0]) : "",
+        });
+      }
 
       function evaluatedAt(f: Finding): string | null {
         return (f.evaluated_at || f.created_at || f.timestamp || f.most_recent || null) as
@@ -365,6 +392,8 @@ const subtitleHtml =
             repos.push(r);
           }
         }
+        // The repo filtered by keeps its button before its findings are read.
+        if (selectedRepo && !seen[selectedRepo]) repos.push(selectedRepo);
         repos.sort();
 
         // Remove all buttons except "All"
@@ -385,6 +414,7 @@ const subtitleHtml =
           btn.textContent = repos[k];
           repoWrap.appendChild(btn);
         }
+        setButtonGroup(repoWrap, "data-repo", selectedRepo);
       }
 
       function buildDimensionButtons(findings: Finding[]) {
@@ -398,6 +428,7 @@ const subtitleHtml =
             dims.push(d);
           }
         }
+        if (selectedDimension && !seen[selectedDimension]) dims.push(selectedDimension);
         dims.sort();
         var existing = dimWrap.querySelectorAll("button[data-dimension]:not([data-dimension=''])");
         for (var j = 0; j < existing.length; j++) existing[j].remove();
@@ -418,6 +449,7 @@ const subtitleHtml =
             .join(" ");
           dimWrap.appendChild(btn);
         }
+        setButtonGroup(dimWrap, "data-dimension", selectedDimension);
       }
 
       // Render the severity-count cards reflecting the currently-filtered
@@ -642,6 +674,9 @@ const subtitleHtml =
         loading = false;
         loadMoreBtn.disabled = false;
         render();
+        if (seeking && hasMore && filterFindings(scopeToLatestRunPerRepoSource(allFindings)).length === 0) {
+          void fetchPage();
+        }
       }
 
       var sevWrap = root.querySelector("[data-severity-buttons]");
@@ -655,6 +690,7 @@ const subtitleHtml =
           var v = t.getAttribute("data-severity");
           selectedSeverity = v == null ? "" : v;
           setButtonGroup(sevWrap, "data-severity", selectedSeverity);
+          writeFilters();
           render();
         });
       }
@@ -665,6 +701,7 @@ const subtitleHtml =
           var v = t.getAttribute("data-dimension");
           selectedDimension = v == null ? "" : v;
           setButtonGroup(dimWrap, "data-dimension", selectedDimension);
+          writeFilters();
           render();
         });
       }
@@ -675,6 +712,7 @@ const subtitleHtml =
           var v = t.getAttribute("data-source");
           selectedSource = v == null ? "" : v;
           setButtonGroup(sourceWrap, "data-source", selectedSource);
+          writeFilters();
           render();
         });
       }
@@ -685,9 +723,13 @@ const subtitleHtml =
           var v = t.getAttribute("data-repo");
           selectedRepo = v == null ? "" : v;
           setButtonGroup(repoWrap, "data-repo", selectedRepo);
+          writeFilters();
           render();
         });
       }
+
+      setButtonGroup(sevWrap, "data-severity", selectedSeverity);
+      setButtonGroup(sourceWrap, "data-source", selectedSource);
 
       loadMoreBtn.addEventListener("click", function () {
         void fetchPage();
