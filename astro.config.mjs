@@ -17,7 +17,7 @@ export default defineConfig({
   // was one of the advisories this upgrade set out to clear.
   output: "static",
   // Addresses have no slash at the end: each page is one file (sets.html),
-  // which Cloudflare Pages serves at /sets, redirecting /sets/ to it.
+  // which Cloudflare Pages serves at /sets. For /sets/, see public/_redirects.
   trailingSlash: "never",
   build: { format: "file" },
   // The link to share: the booking page with the availability pop-up open.
