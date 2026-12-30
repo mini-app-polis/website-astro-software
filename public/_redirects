@@ -1,0 +1,17 @@
+# Addresses used to end in a slash, and Cloudflare Pages redirected /x to /x/
+# permanently, so browsers of earlier visitors saved that redirect. Pages now
+# redirects /x/ to /x, and the two together loop (ERR_TOO_MANY_REDIRECTS).
+# These rules serve the page at its old address instead, which ends the loop.
+# Exact paths only, no wildcards. Only pages that existed when the slash was
+# dropped (December 2026) need one: a new page needs no rule here.
+/booking/ /booking 200
+/booking/availability/ /booking/availability 200
+/ecosystem/ /ecosystem 200
+/flags/ /flags 200
+/pipeline/ /pipeline 200
+/pipeline/delivery/ /pipeline/delivery 200
+/pipeline/summary/ /pipeline/summary 200
+/products/ /products 200
+/repos/ /repos 200
+/resume/ /resume 200
+/standards/ /standards 200
