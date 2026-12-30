@@ -1,3 +1,9 @@
+## [2.16.1](https://github.com/mini-app-polis/website-astro-software/compare/v2.16.0...v2.16.1) (2026-12-30)
+
+### Bug Fixes
+
+* **urls:** stop the redirect loop for returning visitors ([ca0d548](https://github.com/mini-app-polis/website-astro-software/commit/ca0d54834a8d8cbe8063870df9a5c73985fa3de8))
+
 # [2.16.0](https://github.com/mini-app-polis/website-astro-software/compare/v2.15.0...v2.16.0) (2026-12-28)
 
 ### Features
